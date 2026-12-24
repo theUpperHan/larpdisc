@@ -68,34 +68,100 @@ enum Moxing {
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
 
-    // MARK: 乌奇玛奇艺给给
+    // MARK: 崔少黄少为你尽情演绎，圣诞DJ，劲爆舞曲
 
-    /// The producer tag, in the user's own voice. The hiss in "qi" is held down, an octave below gives it weight,
-    /// and the last word repeats off into the distance. `pitch` moves the whole thing up or down, `from` skips into it, in seconds.
-    static func tag(pitch: Double = 1, from: Double = 0) -> [Float] {
-        let raw = Array(file("tag").dropFirst(Int(from * sampleRate))); guard raw.count > 10_000 else { return [] }
-        func calm(_ x: [Float]) -> [Float] {      // when the top is louder than the voice under it, turn the top down
-            var a: Float = 0, b: Float = 0, top: Float = 0, body: Float = 0
-            return x.map { v in
-                a += (v - a) * 0.22; b += (a - b) * 0.22; let hiss = v - b
-                top += (abs(hiss) - top) * (abs(hiss) > top ? 0.05 : 0.002); body += (abs(b) - body) * 0.002
-                return b + hiss * min(1, (body * 0.9 + 0.004) / max(0.004, top))
+    /// When things are said in `tag.flac`, in seconds.
+    private static let dj = 2.62, hot = 3.76, dance = 4.14, word = 4.38, vowel = (0.06, 0.27)
+
+    /// The producer tag, in the makers' own voices: one announces, both shout the end.
+    /// It starts dry and right in front of you. From 圣诞DJ on the echo grows, the last word comes back on the beat,
+    /// darker every time, and its vowel is held until it's a chord. `tail` is how long that chord lasts; the song plays its own.
+    static func tag(pitch: Double = 1, tail: Double = 0) -> [Float] {
+        let said = announced(); guard !said.isEmpty else { return [] }
+        let voice = heavy(said, pitch: pitch)
+        var out = voice + [Float](repeating: 0, count: Int(max(2.4, tail + 0.2) * sampleRate)), sent = out
+        for i in voice.indices { sent[i] *= Float(min(1, max(0, (Double(i) / sampleRate * pitch - dj) / (hot - dj)))) }
+        // While somebody's talking the echo steps aside. It fills the gaps and takes over when they're done.
+        var talk: Float = 0; let shy = out.map { v -> Float in talk += (abs(v) - talk) * (abs(v) > talk ? 0.02 : 0.00025); return 1 - 0.85 * min(1, talk * 3) }
+        let gap = Int(3 * sixteenth * sampleRate)
+        for k in 1...6 {
+            var low: Float = 0, body: Float = 0; let dark = 0.42 * pow(0.72, Float(k)), g = 0.55 * pow(0.66, Float(k - 1))
+            for i in sent.indices where i + gap * k < out.count { low += (sent[i] - low) * dark; body += (low - body) * 0.02; out[i + gap * k] += (low - body) * g * shy[i + gap * k] }
+        }
+        if tail > 0 {
+            for (n, hz) in [195.998, 246.942, 293.665].enumerated() {
+                let one = sung(hz, tail), at = Int((word / pitch + 0.1) * sampleRate)
+                for (i, v) in one.enumerated() where at + i < out.count { let t = Double(i) / Double(one.count); out[at + i] += v * Float(0.30 - 0.04 * Double(n)) * Float(min(1, t * 5) * min(1, (1 - t) * 2)) }
             }
         }
-        let clean = calm(raw), voice = play(clean, speed: pitch), deep = play(clean, speed: pitch * 0.5)
-        var out = [Float](repeating: 0, count: voice.count + Int(1.1 * sampleRate))
-        for (i, v) in voice.enumerated() { out[i] += tanh(v * 3) * 0.8 }
-        // The low one is stretched twice as long, so it's cut into pieces that keep step with the voice.
-        let grain = 2_880
+        let end = out.count; return louder(out.enumerated().map { i, v in v * min(1, Float(end - i) / 12_000) }, to: -11)
+    }
+    /// Just 劲爆舞曲, both of them, lower.
+    static func tagShout(pitch: Double = 0.94) -> [Float] {
+        let said = announced(); guard !said.isEmpty else { return [] }
+        return louder(heavy(Array(said.dropFirst(Int((hot - 0.03) * sampleRate))), pitch: pitch), to: -10)
+    }
+    /// 舞曲 on its own, for chopping.
+    static func tagChop() -> [Float] {
+        let said = announced(); guard !said.isEmpty else { return [] }
+        return heavy(Array(said[Int(dance * sampleRate)..<Int(4.52 * sampleRate)]), pitch: 1)
+    }
+
+    private static func announced() -> [Float] {
+        var x = calm(file("tag")); guard x.count > Int(4.55 * sampleRate) else { return [] }
+        let shout = calm(file("tag-shout")), at = Int((hot - 0.04) * sampleRate)      // both take the four syllables at the same pace
+        for (i, v) in shout.enumerated() where at + i < x.count { x[at + i] = x[at + i] * 0.9 + v * 0.7 }
+        return x
+    }
+    /// When the top is louder than the voice under it, turn the top down.
+    private static func calm(_ x: [Float]) -> [Float] {
+        var a: Float = 0, b: Float = 0, top: Float = 0, body: Float = 0
+        return x.map { v in
+            a += (v - a) * 0.22; b += (a - b) * 0.22; let hiss = v - b
+            top += (abs(hiss) - top) * (abs(hiss) > top ? 0.05 : 0.002); body += (abs(b) - body) * 0.002
+            return b + hiss * min(1, (body * 0.9 + 0.004) / max(0.004, top))
+        }
+    }
+    /// The voice with a quieter one an octave below. That one is twice as long, so it's cut into pieces that keep step.
+    private static func heavy(_ x: [Float], pitch: Double) -> [Float] {
+        let voice = play(x, speed: pitch), deep = play(x, speed: pitch * 0.5), grain = 2_880
+        var out = voice.map { tanh($0 * 1.4) }
         for g in 0..<(voice.count / (grain / 2)) {
             for i in 0..<grain {
-                let from = g * grain / 2 * 2 + i, to = g * grain / 2 + i; guard from < deep.count, to < out.count else { break }
-                out[to] += tanh(deep[from] * 3) * 0.42 * Float(0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(grain)))
+                let from = g * grain + i, to = g * grain / 2 + i; guard from < deep.count, to < out.count else { break }
+                out[to] += tanh(deep[from] * 2) * 0.16 * Float(0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(grain)))
             }
         }
-        let gap = Int(0.28125 * sampleRate), dry = out          // three sixteenths at 160
-        for k in 1...4 { var lp: Float = 0; for i in dry.indices where i + gap * k < out.count { lp += (dry[i] - lp) * 0.25; out[i + gap * k] += lp * pow(0.42, Float(k)) } }
-        let end = out.count; return louder(out.enumerated().map { i, v in v * min(1, Float(end - i) / 12_000) }, to: -11)
+        return out
+    }
+
+    /// The vowel of 曲, sung on any note for as long as you like. Single breaths of the voice are laid down at the
+    /// speed of the new note, so the pitch changes and the person doesn't.
+    static func sung(_ hz: Double, _ seconds: Double) -> [Float] {
+        var x = file("tag-vowel"); guard x.count > Int((vowel.1 + 0.05) * sampleRate) else { return [] }
+        var a: Float = 0, b: Float = 0; for i in x.indices { a += (x[i] - a) * 0.2; b += (a - b) * 0.2; x[i] = b }      // the note, not the breath
+        var marks: [(at: Int, size: Int)] = [], at = Int(vowel.0 * sampleRate)
+        while at < Int(vowel.1 * sampleRate) {
+            var best = (400, Float(-1))
+            for lag in 260...480 {
+                var dot: Float = 0, p: Float = 1e-9, q: Float = 1e-9
+                for i in stride(from: 0, to: 960, by: 3) { dot += x[at + i] * x[at + i + lag]; p += x[at + i] * x[at + i]; q += x[at + i + lag] * x[at + i + lag] }
+                let r = dot / (p * q).squareRoot(); if r > best.1 { best = (lag, r) }
+            }
+            let near = marks.isEmpty ? 0..<best.0 : -best.0 / 8..<best.0 / 8, top = near.max { x[at + $0] < x[at + $1] } ?? 0
+            marks.append((at + top, best.0)); at += top + best.0
+        }
+        guard marks.count > 4 else { return [] }
+        let total = Int(seconds * sampleRate); var out = [Float](repeating: 0, count: total), t = 0.0, n = 0, seed: UInt32 = UInt32(hz)
+        while Int(t) < total {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let round = 2 * (marks.count - 1), step = (n / 3 + Int(seed >> 30)) % round, m = marks[step < marks.count ? step : round - step]      // back and forth, never quite the same
+            let piece = (-m.size..<m.size).map { x[m.at + $0] * Float(0.5 + 0.5 * cos(.pi * Double($0) / Double(m.size))) }
+            let loud = (piece.reduce(0) { $0 + $1 * $1 } / Float(piece.count)).squareRoot() + 1e-5
+            for (i, v) in piece.enumerated() { let k = Int(t) + i - m.size; if k >= 0, k < total { out[k] += v / loud * 0.2 } }
+            t += sampleRate / (hz * (1 + 0.005 * sin(2 * .pi * 5.1 * t / sampleRate))); n += 1
+        }
+        let top = max(0.01, out.map(abs).max() ?? 1); return out.map { $0 / top }
     }
 
     // MARK: 疯狂鹿
