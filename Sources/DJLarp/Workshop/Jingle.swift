@@ -152,12 +152,16 @@ enum Jingle {
         ("猛的！", "Rocko"), ("所有的道路！", "Rocko"),                      // 7 8
         ("嘿！", "Grandpa"), ("叮当！", "Grandma"), ("哈哈哈哈哈！", "Rocko"), // 9 10 11
         ("叮。", "Tingting"), ("当。", "Tingting"),                          // 12 13  these two sing
-        ("大低音！", "Rocko"), ("疯狂鹿！", "Grandpa"), ("进鼓！", "Rocko"), ("快的！", "Tingting"),  // 14-17
+        ("大低音！", "Rocko"), ("疯狂鹿！", "Rocko"), ("进鼓！", "Rocko"), ("快的！", "Tingting"),  // 14-17
     ]
 
-    /// What the remix shouts with. The last line gives way to a real laughing box.
+    /// What the remix shouts with. One laugh gives way to a real laughing box, and the deer to a real scream.
     static func voices(_ said: [Sound?]) -> [[Float]] {
-        (0..<shouts.count).map { $0 == 11 && !Moxing.box.isEmpty ? Moxing.box : said[$0]?.left ?? [] }
+        (0..<shouts.count).map { n in
+            if n == 11, !Moxing.box.isEmpty { return Moxing.box }
+            if n == 15 { let d = Moxing.deer(said[n]?.left); if !d.isEmpty { return d } }
+            return said[n]?.left ?? []
+        }
     }
 
     static let rageBars = 128
@@ -288,7 +292,7 @@ enum Jingle {
         }
         for n in tune {
             scream(32 + n.at, n, 0.55, hot: false)
-            if n.at >= 32 { scream(128 + n.at, n, 0.42, hot: false) } else { bell(128 + n.at, hz(Double(semitones(n.step))), n.length * spb, 0.34) }
+            if n.at >= 32 { scream(128 + n.at, n, 0.40, hot: false) } else { bell(128 + n.at, hz(Double(semitones(n.step))), n.length * spb, 0.34) }
             scream(208 + n.at, n, 0.55, hot: true)
             scream(400 + n.at, n, 0.50, hot: n.at >= 32, chop: 4)
             if n.at >= 32 { scream(464 + n.at - 32, n, 0.58, hot: true, chop: 3) }
@@ -349,16 +353,35 @@ enum Jingle {
             var last: Float = 0
             add(&drumL, &drumR, at, ring < 40 ? 0.16 : 0.045, g * (1 - pan), g * (1 + pan)) { t in let x = noise(), hp = x - last; last = x; return hp * Float(exp(-t * ring)) }
         }
-        /// 大低音. A sine an octave under everything else that slides between notes, and a snarling voice on top whose
-        /// mouth opens and closes at a speed of its own.
-        func monster(_ at: Double, _ beats: Double, _ from: Double, _ to: Double, mouth: Double, _ g: Float) {
+        /// Bass you feel lives between about 41 and 78 Hz. Any note gets moved to the octave that lands there.
+        func deepest(_ semis: Double) -> Double { var f = hz(semis); while f > 78 { f /= 2 }; while f < 41 { f *= 2 }; return f }
+        /// 嘣. One hit: a hard front, a note that drops into place, and then it gets out of the way so the next one can land.
+        func boom(_ at: Double, _ semis: Double, _ beats: Double, _ g: Float = 1) {
             guard !silent(at) else { return }
-            let hold = beats * spb, a = hz(from - 24), b = hz(to - 24)
-            var turn = 0.0
+            let f = deepest(semis), hold = beats * spb
+            kicks.append(at)
             add(&sub, &none, at, hold, g, 0) { t in
-                let slide = min(1, max(0, (t / hold - 0.55) / 0.35)), f = a * pow(b / a, slide) * (1 + 0.9 * exp(-t * 34))
-                turn += f / sampleRate
-                return Float(tanh(2.2 * sin(2 * .pi * turn)) * edge(t, hold, 300, 40))
+                let turn: Double = 2 * .pi * (f * t + 3.4 * (1 - exp(-t * 38)))
+                let s = sin(turn), body = tanh(3.6 * s) + 0.28 * sin(turn * 2) + 0.20 * tanh(5 * sin(turn * 3))
+                let shape: Double = exp(-max(0, t - 0.09) * 4.2) * edge(t, hold, 700, 55)
+                return Float(body * shape)
+            }
+            add(&drumL, &drumR, at, 0.09, 0.9 * g, 0.9 * g) { t in      // the knuckle
+                let knock: Double = sin(2 * .pi * (120 * t + 2.2 * (1 - exp(-t * 90)))) * exp(-t * 42), click = Double(noise()) * exp(-t * 520)
+                return Float(tanh(knock * 3 + click * 0.9) * edge(t, 0.09, 2_000, 90))
+            }
+        }
+        /// The snarling voice: its mouth opens and closes at a speed of its own. `under` puts a sliding sub beneath it.
+        func monster(_ at: Double, _ beats: Double, _ from: Double, _ to: Double, mouth: Double, _ g: Float, under: Bool = true) {
+            guard !silent(at) else { return }
+            let hold = beats * spb, a = deepest(from), b = deepest(to)
+            var turn = 0.0
+            if under {
+                add(&sub, &none, at, hold, g, 0) { t in
+                    let slide = min(1, max(0, (t / hold - 0.55) / 0.35)), f = a * pow(b / a, slide) * (1 + 0.9 * exp(-t * 34))
+                    turn += f / sampleRate
+                    return Float(tanh(2.2 * sin(2 * .pi * turn)) * edge(t, hold, 300, 40))
+                }
             }
             for ear in 0...1 {
                 var p = 0.0, low = 0.0, band = 0.0; let off = ear == 0 ? 1.004 : 0.996
@@ -395,13 +418,17 @@ enum Jingle {
                 clap(at + 2, 1.15)
                 if k % 8 == 7 { for (j, b) in [3.0, 3.25, 3.5, 3.75].enumerated() { clap(at + b, 0.5 + 0.15 * Float(j)) } }
             case 1:
-                // Half the drums, twice the bass. The mouth changes speed every bar.
-                let next = roots[(k + 1) % 16], speed: [Double] = [1, 2, 1.5, 4, 1, 3, 2, 6]
-                kick(at, true, root, 1.1); clap(at + 2, 1.35)
-                monster(at, 1.9, root, root, mouth: speed[k % 8], 1)
-                if k % 4 == 3 { for j in 0..<4 { monster(at + 2 + Double(j) * 0.5, 0.45, root + [12, 7, 3, 0][j], root, mouth: 2, 1) } }
-                else { monster(at + 2.25, 1.7, root, next, mouth: speed[(k + 3) % 8], 1) }
-                if k >= 8 { for b in k % 2 == 0 ? [0.75, 1.5, 3.25] : [0.75, 2.75, 3.5] { kick(at + b, false, root, 0.85) }; clap(at + 3.75, 0.45) } else { eighths = false }
+                // 嘣嘣嘣. Separate hits with air between them. The snarl only gets to answer.
+                let hits: [(Double, Double)] = [
+                    [(0, 0.62), (0.75, 0.62), (1.5, 0.45), (2.75, 0.45), (3.25, 0.6)],
+                    [(0, 0.45), (0.5, 0.45), (1, 0.45), (1.5, 0.45), (3, 0.42), (3.5, 0.42)],
+                    [(0, 0.62), (0.75, 0.62), (1.5, 0.45), (2.5, 0.42), (3, 0.42), (3.5, 0.42)],
+                    [(0, 0.3), (0.3333, 0.3), (0.6667, 0.3), (1, 0.9), (2.75, 0.22), (3, 0.22), (3.25, 0.22), (3.5, 0.45)],
+                ][k % 4]
+                for (n, h) in hits.enumerated() { boom(at + h.0, root + (k % 4 == 3 && h.0 >= 2.75 ? [0, 0, 0, 0, 7, 5, 3, 0][n] : 0), h.1, 1) }
+                clap(at + 2, 1.4)
+                if k % 2 == 1 { monster(at + 2.05, 0.85, root, root, mouth: [2, 3, 4, 6][(k / 2) % 4], 0.8, under: false) }
+                if k >= 8 { clap(at + 3.75, 0.45) } else { eighths = false }
             case 2:
                 for b in 0..<4 { kick(at + Double(b), true, root); low(Double(b) + 0.5, 0.45, b == 3 ? 12 : 0); hat(at + Double(b) + 0.5, 0.5, 0.1, 26) }
                 clap(at + 1, 0.8); clap(at + 3, 0.8)
@@ -465,11 +492,11 @@ enum Jingle {
         speak(8, 220, 0.7, 0.75); speak(11, 228, 0.6, 0.8); gang(17, 9, 238.05, 0.95, 0.95)
         for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }
         speak(11, 252, 0.6, 0.7)
-        speak(3, 274, 0.5, 1); speak(15, 286, 0.6, 0.9); gang(15, 15, 301.1, 0.95, 0.85)                  // 疯狂鹿!
+        speak(3, 274, 0.5, 1); speak(15, 300, 1.0, 1.25, dirt: 1.6)                // 疯狂鹿! straight across the hole
         gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); echo(8, 351, 0.5, 0.9)
         gang(16, 16, 397.1, 1, 0.8)                                              // 进鼓!
         gang(9, 9, 402, 0.5); speak(17, 415, 0.6, 1); stutter(5, 422, 4, 0.25, 0.6); gang(5, 7, 430.05, 0.95, 0.9)
-        speak(15, 439, 0.6, 0.7); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
+        speak(15, 435, 0.8, 1, dirt: 1.6); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
         for b in stride(from: 466.0, to: 494, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.5) }
         speak(0, 497, 0.55); speak(11, 508, 0.55, 0.8)
 
@@ -499,7 +526,7 @@ enum Jingle {
             let room = 1 - 0.45 * min(1, talk * 1.4)       // the music leans back while someone's yelling
             let sL = (synthL[i] + airL + 0.25 * eL) * duck[i] * 0.80, sR = (synthR[i] + airR + 0.25 * eR) * duck[i] * 0.80, low = bass[i] * 0.40 * duck[i]
             // The music gets crushed on its own and kept under a ceiling. Everything above that belongs to the drums and the sub.
-            let big = sub[i] != 0, deep = sub[i] * 0.52 * (0.25 + 0.75 * duck[i]), shy: Float = big ? 1.28 : 1      // the snarl gets more room where the sub is, or laptops hear nothing
+            let hit = min(1, abs(sub[i])), deep = sub[i] * 0.80, shy = 1.1 - 0.45 * hit      // while a boom sounds, everything else steps back
             let mL = tanh((sL + low) * 1.5) * 0.60 * shy, mR = tanh((sR + low) * 1.5) * 0.60 * shy
             l[i] = (mL + deep + drumL[i] * 0.95) * room + softL[i] * 0.42 * room + voxL[i] * 0.85
             r[i] = (mR + deep + drumR[i] * 0.95) * room + softR[i] * 0.42 * room + voxR[i] * 0.85

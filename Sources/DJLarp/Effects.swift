@@ -141,10 +141,12 @@ final class Master {
     private var gain: Float = 1
     func render(_ decks: [Deck], _ n: Int, _ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>) {
         l.update(repeating: 0, count: n); r.update(repeating: 0, count: n)
+        // Same idea as a radio host: the music dips while somebody shouts.
+        for d in decks { d.makeRoom = decks.contains { $0 !== d && $0.talking } && !d.talking }
         for d in decks { d.render(n, l, r) }
         for i in 0..<n {
             let peak = max(abs(l[i]), abs(r[i]))
-            gain = min(gain + (1 - gain) * 0.0001, peak > 0.95 ? 0.95 / peak : 1)
+            gain = min(gain + (1 - gain) * 0.0004, peak > 0.95 ? 0.95 / peak : 1)
             l[i] *= gain; r[i] *= gain
         }
     }

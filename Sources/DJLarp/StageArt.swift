@@ -210,7 +210,7 @@ struct StageArt: View {
     }
 
     private func bpm(_ c: GraphicsContext, _ i: Int, _ box: CGRect, _ s: CGSize) {
-        var corner = theme.w("bpm.corner"); guard corner != "none" else { return }
+        var corner = theme.w("bpm.corner"); guard corner != "none", decks[i].sound?.beat != nil else { return }
         if corner == "inside" { corner = i == 0 ? "bottomRight" : "bottomLeft" }
         if corner == "outside" { corner = i == 0 ? "bottomLeft" : "bottomRight" }
         let d = decks[i], size = theme.n("bpm.size") * scale, pad = 16 * scale, right = corner.hasSuffix("Right"), bottom = corner.hasPrefix("bottom")

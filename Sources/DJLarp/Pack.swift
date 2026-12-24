@@ -34,7 +34,7 @@ enum Pack {
                     guard let path = p["file"] as? String else { problems.append("\(name): \(label(p)) needs a \"file\"."); continue }
                     do {
                         parts.append(Sound(name: label(p), left: try Sounds.load(file(path, in: folder), search: false).left, hits: []))
-                        levels.append(Float(max(0.05, min(1, number(p["level"]) ?? 0.8))))
+                        levels.append(Float(max(0.05, min(1, number(p["level"]) ?? 0.95))))
                     } catch { problems.append("\(name): \((error as? Theme.Problem)?.errorDescription ?? "can't play \(path)")") }
                 }
                 if !parts.isEmpty { out.append(Sounds.kit(name, parts, levels: levels, loud: loud)) }

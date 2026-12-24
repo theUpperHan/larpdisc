@@ -28,6 +28,9 @@ final class Deck {
     private var position = 0.0, velocity = 0.0, target = 0.0, ghost = 0.0, stopAt: Double?
     private var gain: Float = 0, gainTarget: Float = 1, clock = 0.0
     private var lastL: Float = 0, lastR: Float = 0, clickL: Float = 0, clickR: Float = 0, jumped = false
+    /// True while a pad or a scratch from a kit is sounding. The other deck makes room for it.
+    private(set) var talking = false
+    var makeRoom = false
     private var direction = 0, reversals = 0, eqNow = [0.0, 0.0, 0.0]
     private var low = Biquad(), mid = Biquad(), high = Biquad(), filter = SweepFilter(), echo = Echo()
     private var key = KeyLock(), locking = false, lockMix: Float = 0
@@ -153,6 +156,7 @@ final class Deck {
                 for i in 0..<frames { outL[i] += bl[i]; outR[i] += br[i] }
             }
         }
+        talking = s.oneShot && gainTarget > 0.3 && abs(velocity) > sampleRate * 0.2
         if now.held, abs(velocity) > sampleRate * 0.25 {
             let d = velocity > 0 ? 1 : -1
             if direction != 0 && d != direction { reversals += 1 }
@@ -188,7 +192,7 @@ final class Deck {
             clock += dt
             let pace = abs(velocity) / sampleRate
             // A needle on a still record is silent.
-            var wanted = gainTarget * s.trim * Float(min(1, pace / 0.12))
+            var wanted = gainTarget * s.trim * Float(min(1, pace / 0.12)) * (makeRoom ? 0.55 : 1)
             if now.held {
                 switch now.cut {
                 case .off: break
