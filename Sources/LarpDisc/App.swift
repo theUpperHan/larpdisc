@@ -119,7 +119,7 @@ enum Export {
             func pad(_ x: [Float]?, _ name: String, _ loudness: Double = -10) { save(x.flatMap { $0.isEmpty ? nil : Sound(name: name, left: Moxing.louder($0, to: loudness), hits: []) }, name) }
             pad(Moxing.deer(said[15]?.left), "deer", -10); pad(said[6]?.left, "zouni"); pad(Moxing.lulu(), "lulu", -10)
             pad(Moxing.carol(notes: 6)?.left, "haha-short"); pad(Moxing.carol()?.left, "haha-carol"); pad(Moxing.bag()?.left, "laugh-bag"); pad(Moxing.clownRun()?.left, "clown"); pad(Moxing.ancestor()?.left, "laugh-1897")
-            pad(Jingle.sleighBells().left, "sleigh-bells", -12); pad(Jingle.chime().left, "chime", -12); pad(Moxing.tag(tail: 3), "tag"); pad(said[n]?.left, "ho-ho-ho"); pad(said[n + 1]?.left, "merry-larpmas")
+            pad(Jingle.sleighBells().left, "sleigh-bells", -12); pad(Jingle.chime().left, "chime", -12); let mark = Moxing.tag(tail: 3); pad(zip(mark.l, mark.r).map { ($0 + $1) / 2 }, "tag"); pad(said[n]?.left, "ho-ho-ho"); pad(said[n + 1]?.left, "merry-larpmas")
             exit(0)
         }
         RunLoop.main.run(); exit(1)
