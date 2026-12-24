@@ -8,4 +8,5 @@ All of these are CC0 or public domain. No credit is required, but they deserve i
 | `laugh-clown.flac` | [Clown laugh](https://commons.wikimedia.org/wiki/File:Scotcampbell_-_clown_laugh_(cc0)_(freesound).mp3), from a real clown, by scotcampbell |
 | `laugh-1897.flac` | [The laughing song](https://commons.wikimedia.org/wiki/File:24,1_The_laughing_song.flac), recorded in 1897 by Gottfried Ruben, Ruben collection, Royal Danish Library |
 | `elk.flac` | [Elk bugle](https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm), recorded in Yellowstone. Courtesy of the National Park Service, public domain |
-| `tag.flac` | 乌奇玛奇艺给给, the producer tag, recorded for this project by its author |
+| `tag.flac` | The producer tag, recorded for this project by one of its makers |
+| `voice-deer.flac`, `voice-road.flac` | 疯狂鹿 and 所有的道路, in the voices of the two people who made this, generated with [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) from their own recordings and with their agreement |
