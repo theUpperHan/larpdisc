@@ -101,7 +101,6 @@ enum Moxing {
     // MARK: 疯狂鹿
 
     /// Lines in the makers' own voices. They're generated from recordings of the two of them, with their say-so.
-    static let road = file("voice-road")
     /// One of the makers if the file is there, otherwise the Mac, a little deeper. Nothing is done to the words.
     static func deerVoice(_ word: [Float]?) -> [Float] {
         let own = file("voice-deer"); if !own.isEmpty { return own }
@@ -110,18 +109,63 @@ enum Moxing {
         return said.map { $0 / top }
     }
 
-    /// A man yelling 疯狂鹿. It's a person first, and an elk far behind him once he's done.
+    /// Drops a slice of a voice in at a moment. `bend` is its speed, start to end.
+    private static func drop(_ x: [Float], _ from: Double, _ length: Double, into out: inout [Float], at: Double, bend: (Double, Double) = (1, 1), gain: Float = 1, most: Double = 9) {
+        let start = Int(at * sampleRate), a = Int(from * sampleRate), n = Double(Int(length * sampleRate)); var p = 0.0, i = 0
+        while p < n - 2, a + Int(p) + 1 < x.count, start + i < out.count, Double(i) < most * sampleRate {
+            let k = a + Int(p), left = min((n - p) / 1.2, most * sampleRate - Double(i))
+            out[start + i] += (x[k] + (x[k + 1] - x[k]) * Float(p - p.rounded(.down))) * gain * Float(min(1, Double(i) / 60) * min(1, left / 260))
+            p += bend.0 + (bend.1 - bend.0) * p / n; i += 1
+        }
+    }
+    /// Holds a vowel longer than it was said and lets the pitch climb: short overlapping pieces, each lined up with the last.
+    private static func whoop(_ x: [Float], _ from: Double, _ length: Double, for time: Double, up: Double) -> [Float] {
+        let hop = 600, size = 1_200, total = Int(time * sampleRate); var out = [Float](repeating: 0, count: total + size), at = 0
+        while at < total {
+            let along = Double(at) / Double(total), speed = 1 + (up - 1) * along * along, aim = (from + length * 0.92 * along) * sampleRate
+            func sample(_ o: Double) -> Float { let k = Int(o); return k >= 0 && k + 1 < x.count ? x[k] + (x[k + 1] - x[k]) * Float(o - Double(k)) : 0 }
+            var best = (Float(-1e9), 0.0)
+            if at > 0 { for shift in stride(from: -260.0, through: 260, by: 4) { var m: Float = 0; for i in stride(from: 0, to: hop, by: 6) { m += out[at + i] * sample(aim + shift + Double(i) * speed) }; if m > best.0 { best = (m, shift) } } }
+            for i in 0..<size { let w = Float(i < hop ? (at == 0 ? 1 : Double(i) / Double(hop)) : Double(size - i) / Double(hop)); out[at + i] += sample(aim + best.1 + Double(i) * speed) * w }
+            at += hop
+        }
+        return Array(out.prefix(total))
+    }
+    /// The last bit again, thinner each time, like it's been thrown down a stairwell.
+    private static func throwAway(_ out: inout [Float], from: Double, to: Double, every: Double, times: Int, _ g: Float) {
+        let a = Int(from * sampleRate), b = min(out.count, Int(to * sampleRate)), tail = Array(out[a..<b])
+        for k in 1...times {
+            var low: Float = 0, body: Float = 0; let start = a + Int(every * Double(k) * sampleRate), gain = pow(g, Float(k))
+            for (i, v) in tail.enumerated() where start + i < out.count { low += (v - low) * 0.06; body += (v - low - body) * 0.4; out[start + i] += body * gain * 1.6 }
+        }
+    }
+    static let sixteenth = 60.0 / 160 / 4
+
+    /// 疯、疯、疯狂鹿↑ An ad lib, not a sentence: it stumbles in on the beat, the last word takes off, and it's gone.
     static func deer(_ word: [Float]?) -> [Float] {
-        let voice = deerVoice(word), elk = file("elk")
-        guard !voice.isEmpty else { return [] }
-        var out = [Float](repeating: 0, count: voice.count + Int(1.3 * sampleRate))
-        for i in voice.indices {
-            out[i] = voice[i] * 0.9               // left alone, so it still sounds like him
+        let v = deerVoice(word), s = sixteenth
+        guard v.count > Int(0.6 * sampleRate) else { return v }
+        var out = [Float](repeating: 0, count: Int(1.75 * sampleRate))
+        for k in 0..<3 { drop(v, 0, 0.16, into: &out, at: Double(k) * s, bend: (1 + 0.07 * Double(k), 1 + 0.07 * Double(k)), gain: 0.75 + 0.1 * Float(k), most: 0.086) }
+        drop(v, 0, 0.375, into: &out, at: 3 * s)
+        let up = whoop(v, 0.375, 0.25, for: 0.40, up: 1.55), at = Int((3 * s + 0.370) * sampleRate)
+        for (i, x) in up.enumerated() where at + i < out.count { out[at + i] += x * min(1, Float(i) / 200) * min(1, Float(up.count - i) / 300) }
+        throwAway(&out, from: 3 * s + 0.50, to: 3 * s + 0.77, every: 2 * s, times: 4, 0.5)
+        return out.map { max(-1, min(1, $0)) }
+    }
+
+    /// 噜噜噜: single syllables rolling faster and higher until one pops.
+    static func lulu() -> [Float] {
+        let v = file("voice-lulu"); guard v.count > Int(1.4 * sampleRate) else { return [] }
+        var out = [Float](repeating: 0, count: Int(1.7 * sampleRate)), at = 0.0, gap = 0.135
+        let cuts = [(0.745, 0.20), (0.958, 0.17), (1.140, 0.20)]
+        for k in 0..<11 {
+            let c = cuts[k % 3], speed = 1 + 0.055 * Double(k)
+            drop(v, c.0, c.1, into: &out, at: at, bend: (speed, speed * 1.06), gain: 0.6 + 0.035 * Float(k), most: gap * 0.96)
+            at += gap; gap *= 0.90
         }
-        for (i, v) in play(elk, speed: 0.94).enumerated() {
-            let at = voice.count - 2_400 + i; guard at < out.count else { break }
-            out[at] += v * 0.20 * min(1, Float(i) / 6_000) * min(1, Float(out.count - at) / 24_000)
-        }
+        drop(v, 1.140, 0.32, into: &out, at: at, bend: (1.75, 1.0), gain: 1)          // and back down with a plop
+        throwAway(&out, from: at, to: at + 0.2, every: 1.5 * sixteenth, times: 3, 0.45)
         return out.map { max(-1, min(1, $0)) }
     }
 

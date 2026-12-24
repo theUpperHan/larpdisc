@@ -161,7 +161,7 @@ enum Jingle {
         (0..<shouts.count).map { n in
             if n == 11, !Moxing.box.isEmpty { return Moxing.box }
             if n == 15 { let d = Moxing.deer(said[n]?.left); if !d.isEmpty { return d } }
-            if n == 8, !Moxing.road.isEmpty { return Moxing.road }
+            if n == 8 { let l = Moxing.lulu(); if !l.isEmpty { return l } }
             return said[n]?.left ?? []
         }
     }
@@ -547,14 +547,14 @@ enum Jingle {
         speak(2, 97, 0.65); speak(3, 110, 0.6)
         // Nobody announces the bass. It just arrives.
         echo(9, 143, 0.45, 0.7); gang(5, 7, 158.05, 0.95, 0.9)
-        echo(8, 175, 0.6, 1)
+        speak(8, 175, 0.65, 1, dirt: 1.2)
         speak(4, 193, 0.65); stutter(5, 202, 6, 0.25, 0.55); sink(5, 205.0, 2.0, 1)       // 猛猛猛猛猛的
         for b in stride(from: 210.0, to: 236, by: 4) { gang(9, 9, b, 0.45) }
         speak(8, 220, 0.75, 1, dirt: 1.2); speak(11, 228, 0.6, 0.8); gang(16, 9, 238.05, 0.95, 0.95)
         for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }
         speak(11, 252, 0.6, 0.7)
-        speak(3, 274, 0.55); speak(1, 284, 0.45, 1); speak(15, 299, 1.0, 1, dirt: 1.2, most: 4.3)                // 疯狂鹿!
-        gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); echo(8, 351, 0.6, 1)
+        speak(3, 274, 0.55); speak(1, 284, 0.45, 1); speak(15, 300, 1.0, 1, dirt: 1.3, most: 4)                // 疯狂鹿!
+        gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); speak(8, 351, 0.65, 1, dirt: 1.2)
         speak(tag + 1, 397, 0.95, 1, dirt: 1.4, most: 3)                       // 给给
         gang(9, 9, 402, 0.5); speak(16, 415, 0.6, 1); stutter(5, 422, 4, 0.25, 0.6); gang(5, 7, 430.05, 0.95, 0.9)
         speak(15, 434, 0.8, 1, dirt: 1.2, most: 5); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.7, 1, dirt: 1.2); stutter(5, 461, 8, 0.25, 0.65)
