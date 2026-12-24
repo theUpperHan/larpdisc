@@ -8,6 +8,8 @@
 
 Print it: [English](docs/manual-en.pdf) · [中文](docs/manual-zh.pdf)
 
+Only got the one trackpad? Both hands fit on it: [English](docs/manual-one-en.pdf) · [中文](docs/manual-one-zh.pdf)
+
 ![Default](docs/default.png)
 
 The two pads on screen are the two pads on your desk. Touch one and the arm draws what your hand does. The line is thick while the record sounds and thin while you cut it. Scratch with both and the two lines run to the middle.
