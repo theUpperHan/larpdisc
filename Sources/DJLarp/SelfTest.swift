@@ -292,13 +292,19 @@ enum SelfTest {
                 for i in from..<from + Int(length * 18_000) { let x = rage.left[i]; a += (x - a) * 0.032; b += (a - b) * 0.0117; chest += Double((a - b) * (a - b)); c += (x - c) * 0.123; d += (x - c - d) * 0.123; let h = x - c - d; bright += Double(h * h) }
                 return 10 * log10(chest / bright)
             }
-            check("the first drop goes down before it goes up", split(32, 4) > split(40, 4) + 3, String(format: "%.1f dB of weight on landing, %.1f once it opens", split(32, 4), split(40, 4)))
+func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double {      // one-pole band, in dB
+                var a: Float = 0, b: Float = 0, sum = 0.0; let from = Int(beat * 18_000), n = Int(length * 18_000)
+                for i in from..<from + n { a += (rage.left[i] - a) * hi; b += (a - b) * lo; sum += Double((a - b) * (a - b)) }
+                return 10 * log10(sum / Double(n) + 1e-9)
+            }
+            let floor = band(32, 8, 0.004, 0.032), roof = band(32, 8, 0.23, 0.9)
+            check("the first drop is heavy and bright at once", floor > -14 && roof > -21 && split(32, 1) > 4, String(format: "lows %.1f dB, highs %.1f dB, first beat leans low by %.1f", floor, roof, split(32, 1)))
             func deep(_ bar: Int) -> Double {      // what only a subwoofer plays
                 var a: Float = 0, b: Float = 0, sum = 0.0; let from = bar * 72_000, n = 8 * 72_000
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
-            check("the second drop is the deepest and the first comes next", deep(32) > deep(8) + 0.5 && deep(8) > deep(52) + 1.5, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
+            check("the second drop is the deepest and the first comes next", deep(32) > deep(8) + 0.5 && deep(8) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
             check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0

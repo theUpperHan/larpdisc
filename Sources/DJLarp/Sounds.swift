@@ -215,7 +215,10 @@ final class HypeMan {
         let (text, name) = lines.removeFirst()
         parts = []
         let line = AVSpeechUtterance(string: text)
-        line.voice = Self.voice(name, for: text)
+        // "Rocko@0.6" is Rocko, taking his time.
+        let bits = name.split(separator: "@"), pace = bits.count > 1 ? Float(bits[1]) ?? 1 : 1
+        line.voice = Self.voice(String(bits.first ?? ""), for: text)
+        line.rate = AVSpeechUtteranceDefaultSpeechRate * pace
         line.pitchMultiplier = 0.8
         var finished = false
         func finish() { guard !finished else { return }; finished = true; said.append((try? Sounds.convert(parts, name: text))?.trimmed()); next() }

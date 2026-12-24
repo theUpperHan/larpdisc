@@ -146,13 +146,13 @@ enum Jingle {
         ("叮当铃铛，叮当铃铛，叮当，所有的道路。", "Tingting"),             // 0  jingle all the way
         ("哦，什么乐趣，它是去骑，在一匹马，打开雪橇里。", "Tingting"),       // 1  oh what fun it is to ride
         ("笑，所有的道路。哈。哈。哈。", "Grandpa"),                         // 2  laughing all the way
-        ("圣诞老人，已读不回。", "Tingting"),                                // 3
+        ("圣诞老人，疯狂鹿。", "Tingting"),                                 // 3
         ("驯鹿，没有驾照。", "Grandma"),                                     // 4
         ("猛的！", "Tingting"), ("走你！", "Tingting"),                      // 5 6
         ("猛的！", "Rocko"), ("所有的道路！", "Rocko"),                      // 7 8
         ("嘿！", "Grandpa"), ("叮当！", "Grandma"), ("哈哈哈哈哈！", "Rocko"), // 9 10 11
         ("叮。", "Tingting"), ("当。", "Tingting"),                          // 12 13  these two sing
-        ("大低音！", "Rocko"), ("疯狂鹿！", "Rocko"), ("进鼓！", "Rocko"), ("快的！", "Tingting"),  // 14-17
+        ("大低音！", "Rocko"), ("疯狂鹿！", "Rocko@0.6"), ("圣诞，让我们，疯狂地鹿。", "Tingting"), ("快的！", "Tingting"),  // 14-17
     ]
 
     /// What the remix shouts with. One laugh gives way to a real laughing box, and the deer gets his yell.
@@ -184,7 +184,7 @@ enum Jingle {
         let tune = melody.filter { $0.at < 64 }, verse = melody.filter { $0.at >= 64 }.map { (at: $0.at - 64, step: $0.step, length: $0.length) }
         let drops = rageDrops.map { Double($0) * 4 }
         // Everything stops before each drop. One shout, then a moment of nothing at all. That hole is what makes it land.
-        let holes = drops.enumerated().map { ($0 == 0 || $0 == 2 ? $1 - 4 : $1 - 3, $1) } + [(62.0, 64.0), (158, 160), (238, 240), (334, 336), (430, 432)]
+        let holes = drops.enumerated().map { ($0 == 1 ? $1 - 2 : $1 - 3, $1) } + [(62.0, 64.0), (158, 160), (238, 240), (334, 336), (430, 432)]
         func silent(_ beat: Double) -> Bool { holes.contains { beat >= $0.0 - 0.01 && beat < $0.1 - 0.01 } }
 
         // MARK: The builds. Thin, narrow, no low end, and they keep promising.
@@ -194,7 +194,7 @@ enum Jingle {
                 return Float((sin(w) + 0.4 * sin(w * 2.76) * exp(-t * 6)) * exp(-t * 5) * min(1, t * 700))
             }
         }
-        for (from, length, late) in [(0.0, 28.0, 0.0), (96, 29, 0), (192, 12, 16)] {
+        for (from, length, late) in [(0.0, 29.0, 0.0), (96, 30, 0), (192, 13, 16)] {
             for n in tune where n.at < length {
                 let f = hz(Double(semitones(n.step))), hold = n.length * spb, rise = (n.at + late) / 32
                 bell(from + n.at, f, hold, 0.30)
@@ -221,7 +221,7 @@ enum Jingle {
             if k % 4 == 2 { add(&softL, &softR, at, 0.05, 0.10, 0.10) { t in (noise() > 0 ? 1 : -1) * Float(exp(-t * 60)) } }
         }
         for (n, d) in drops.enumerated() {
-            let from = d - [32, 32, 16, 16, 32][n], end = n == 0 || n == 2 ? d - 4 : d - 3, seconds = (end - from) * spb; var lp: Float = 0, slow: Float = 0
+            let from = d - [32, 32, 16, 16, 32][n], end = n == 1 ? d - 2 : d - 3, seconds = (end - from) * spb; var lp: Float = 0, slow: Float = 0
             add(&softL, &softR, from, seconds, 0.20, 0.20) { t in
                 let k = t / seconds; lp += (noise() - lp) * Float(0.05 + 0.7 * k * k); slow += (lp - slow) * 0.05
                 return (lp - slow) * Float(k * k)
@@ -291,7 +291,7 @@ enum Jingle {
             add(&synthR, &none, beat, hold, g, 0, voice([1.002, 0.991, 1.014, 0.979]))
         }
         for n in tune {
-            scream(32 + n.at, n, 0.55, hot: false)
+            scream(32 + n.at, n, 0.55, hot: n.at >= 32)
             if n.at >= 32 { scream(128 + n.at, n, 0.40, hot: false) } else { bell(128 + n.at, hz(Double(semitones(n.step))), n.length * spb, 0.34) }
             scream(208 + n.at, n, 0.55, hot: true)
             scream(400 + n.at, n, 0.50, hot: n.at >= 32, chop: 4)
@@ -339,6 +339,16 @@ enum Jingle {
             }
         }
         slam(drops[0]); for d in drops.dropFirst() { impact(d, 1) }
+        /// A crash in one ear, then the other.
+        func crash(_ at: Double, left: Bool, _ g: Float) {
+            var a: Float = 0, b: Float = 0
+            add(&drumL, &drumR, at, 2.4, g * (left ? 1 : 0.3), g * (left ? 0.3 : 1)) { t in
+                let n = noise(), hp = n - a; a = n; b += (hp - b) * 0.75
+                let ring = Float(sin(2 * .pi * 5_210 * t) + sin(2 * .pi * 7_330 * t) + sin(2 * .pi * 9_170 * t)) * 0.12
+                return (b + ring) * Float(exp(-t * 2.4) * min(1, t * 900))
+            }
+        }
+        for k in 0..<8 { crash(drops[0] + Double(k) * 8, left: k % 2 == 0, k == 0 || k == 4 ? 0.75 : 0.5); if k == 0 || k == 4 { crash(drops[0] + Double(k) * 8 + 0.01, left: k % 2 == 1, 0.6) } }
         impact(464, 0.8); impact(160, 0.7)
 
         let roots: [Double] = [-15, -15, -19, -12, -19, -12, -22, -17, -15, -15, -19, -12, -19, -12, -17, -15]
@@ -385,7 +395,7 @@ enum Jingle {
                 let fall = chest ? 8.5 * (1 - exp(-t * 15)) : 3.4 * (1 - exp(-t * 38))
                 let turn: Double = 2 * .pi * (f * t + fall), two = chest ? 0.70 : 0.28, three = chest ? 0.36 : 0.20
                 let s = sin(turn), body = tanh(3.6 * s) * (chest ? 1.25 : 1) + two * sin(turn * 2) + three * tanh(5 * sin(turn * 3))
-                let shape: Double = exp(-max(0, t - 0.09) * 4.2) * edge(t, hold, 700, 55)
+                let shape: Double = exp(-max(0, t - 0.09) * (chest ? 3.0 : 4.2)) * edge(t, hold, chest ? 75 : 700, 55)     // under a kick it swells in just behind the click
                 return Float(body * shape)
             }
             add(&drumL, &drumR, at, 0.09, 0.9 * g, 0.9 * g) { t in      // the knuckle
@@ -437,8 +447,8 @@ enum Jingle {
             case 0:
                 // Every kick has a boom bolted to it. The growl on top is only there for small speakers.
                 for (b, len) in k % 2 == 0 ? [(0, 1.3), (1.5, 0.45), (3.25, 0.7)] : [(0, 0.65), (0.75, 1.1), (2.75, 1.1)] { kick(at + b, false, root); boom(at + b, root, len, 1.0, chest: true) }
-                low(0, 1.3, g: 0.45); low(1.5, 0.45, g: 0.45); low(3.25, 0.6, g: 0.45); if k >= 2 { low(2.75, 0.4, 12, g: 0.45) }
-                if k < 2 { eighths = false }                 // no hats yet: nothing up there until the weight has landed
+                low(0, 1.3, g: 0.45); low(1.5, 0.45, g: 0.45); low(3.25, 0.6, g: 0.45); low(2.75, 0.4, 12, g: 0.45)
+                if k % 4 == 3 { for j in 0..<6 { clap(at + 3 + Double(j) / 6, 0.35 + 0.1 * Float(j)) } }
                 clap(at + 2, 1.15)
                 if k % 8 == 7 { for (j, b) in [3.0, 3.25, 3.5, 3.75].enumerated() { clap(at + b, 0.5 + 0.15 * Float(j)) } }
             case 1:
@@ -525,39 +535,30 @@ enum Jingle {
         func echo(_ n: Int, _ beat: Double, _ g: Float, _ speed: Double) { for k in 0..<4 { speak(n, beat + Double(k) * 0.75, g * pow(0.5, Float(k)), speed, pan: k == 0 ? 0 : k % 2 == 0 ? 0.8 : -0.8) } }
 
         speak(0, 0, 0.6); speak(1, 14, 0.5, 0.9)
-        sink(5, 28.0, 3.2, 1)                                                   // into the hole: 猛的!
+        sink(5, 29.0, 2.0, 1)                                                   // into the hole: 猛的!
         gang(9, 9, 34, 0.5); stutter(5, 39, 4, 0.25, 0.6); echo(6, 46, 0.6, 0.8); speak(10, 50, 0.6, 1.5, pan: -0.6); speak(10, 51, 0.6, 1.2, pan: 0.6); speak(10, 52, 0.6, 0.7)
         speak(8, 55, 0.7, 0.8); gang(6, 9, 62.05, 0.95, 0.9)                     // band stops: 走你!
         gang(9, 9, 66, 0.5); speak(11, 70, 0.6, 1.1, pan: 0.5); stutter(5, 78, 8, 0.25, 0.6); speak(8, 86, 0.7, 0.7)
         speak(2, 97, 0.65); speak(3, 110, 0.6)
-        gang(14, 14, 125.1, 1, 0.8)                                              // 大低音!
-        speak(14, 135, 0.6, 0.6); echo(9, 143, 0.6, 0.6); speak(8, 151, 0.65, 0.65); gang(5, 7, 158.05, 0.95, 0.9)
-        speak(11, 163, 0.55, 1.2, pan: -0.5); echo(14, 171, 0.65, 0.7); stutter(5, 182, 8, 0.25, 0.6)
-        speak(4, 193, 0.65); stutter(5, 201, 6, 0.25, 0.55); sink(5, 204.0, 3.2, 1)       // 猛猛猛猛猛的
+        // Nobody announces the bass. It just arrives.
+        echo(9, 143, 0.6, 0.6); speak(8, 151, 0.65, 0.65); gang(5, 7, 158.05, 0.95, 0.9)
+        speak(11, 163, 0.55, 1.2, pan: -0.5); echo(8, 171, 0.6, 0.75); stutter(5, 182, 8, 0.25, 0.6)
+        speak(4, 193, 0.65); stutter(5, 202, 6, 0.25, 0.55); sink(5, 205.0, 2.0, 1)       // 猛猛猛猛猛的
         for b in stride(from: 210.0, to: 236, by: 4) { gang(9, 9, b, 0.45) }
         speak(8, 220, 0.7, 0.75); speak(11, 228, 0.6, 0.8); gang(17, 9, 238.05, 0.95, 0.95)
         for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }
         speak(11, 252, 0.6, 0.7)
-        speak(3, 274, 0.5, 1); speak(15, 300.6, 1.0, 1, dirt: 1.2, most: 2.7)                // 疯狂鹿!
+        speak(16, 274, 0.55); speak(15, 299, 1.0, 1, dirt: 1.2, most: 4.3)                // 疯狂鹿!
         gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); echo(8, 351, 0.5, 0.9)
-        gang(16, 16, 397.1, 1, 0.8)                                              // 进鼓!
+        gang(6, 9, 397.1, 1, 0.8)                                                // 走你!
         gang(9, 9, 402, 0.5); speak(17, 415, 0.6, 1); stutter(5, 422, 4, 0.25, 0.6); gang(5, 7, 430.05, 0.95, 0.9)
-        speak(15, 435, 0.8, 1, dirt: 1.2, most: 4); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
+        speak(15, 434, 0.8, 1, dirt: 1.2, most: 5); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
         for b in stride(from: 466.0, to: 494, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.5) }
         speak(0, 497, 0.55); speak(11, 508, 0.55, 0.8)
 
         // MARK: The mix
         var duck = [Float](repeating: 1, count: total)
         for b in kicks { let start = Int(b * spb * sampleRate), n = Int(0.13 * sampleRate); for i in 0..<n where start + i < total { duck[start + i] = min(duck[start + i], 0.12 + 0.88 * Float(i) / Float(n)) } }
-        // The first drop opens from the bottom: synths start under a lid that lifts over two bars.
-        do {
-            var a = (Float(0), Float(0)), b = (Float(0), Float(0)); let from = Int(drops[0] * spb * sampleRate), n = Int(8 * spb * sampleRate)
-            for i in 0..<n {
-                let k = Double(i) / Double(n), cut = 380 * pow(24, k * k), w = Float(1 - exp(-2 * .pi * cut / sampleRate))
-                a.0 += (synthL[from + i] - a.0) * w; b.0 += (a.0 - b.0) * w; a.1 += (synthR[from + i] - a.1) * w; b.1 += (a.1 - b.1) * w
-                synthL[from + i] = b.0; synthR[from + i] = b.1
-            }
-        }
         // Tape stop: the last beat before each hole grinds to a halt.
         func stopTape(_ x: inout [Float], _ beat: Double) {
             let start = Int((beat - 1) * spb * sampleRate), n = Int(spb * sampleRate), old = Array(x[start..<start + n])
@@ -572,17 +573,22 @@ enum Jingle {
             for i in b - n..<b { let g = max(0, 1 - Float(i - (b - n)) / 700); voxL[i] *= g; voxR[i] *= g }
         }
         let delay = Int(0.75 * spb * sampleRate)
-        var l = empty, r = empty, slowL: Float = 0, slowR: Float = 0, talk: Float = 0
+        var l = empty, r = empty, slowL: Float = 0, slowR: Float = 0, talk: Float = 0, cutL: Float = 0, cutR: Float = 0
+        let firstDrop = Int(drops[0] * spb * sampleRate)..<Int(96 * spb * sampleRate)
         for i in 0..<total {
             let j = i - delay, still = hush[i], eL = j >= 0 ? synthR[j] * still : 0, eR = j >= 0 ? synthL[j] * still : 0
             slowL += (synthL[i] - slowL) * 0.23; slowR += (synthR[i] - slowR) * 0.23
             let airL = tanh((synthL[i] - slowL) * 4) * 0.42, airR = tanh((synthR[i] - slowR) * 4) * 0.42
+            var leadL = synthL[i], leadR = synthR[i], roof: Float = 0.60
+            cutL += (synthL[i] - cutL) * 0.034; cutR += (synthR[i] - cutR) * 0.034
+            if firstDrop.contains(i) { leadL -= cutL * 0.8; leadR -= cutR * 0.8; roof = 0.66 }          // nothing below 260 Hz: that's where the bass lives
             let v = max(abs(voxL[i]), abs(voxR[i])); talk += (v - talk) * (v > talk ? 0.01 : 0.0004)
             let room = 1 - 0.45 * min(1, talk * 1.4)       // the music leans back while someone's yelling
-            let sL = (synthL[i] + airL + 0.25 * eL) * duck[i] * 0.80, sR = (synthR[i] + airR + 0.25 * eR) * duck[i] * 0.80, low = bass[i] * 0.40 * duck[i]
+            let sL = (leadL + airL + 0.25 * eL) * duck[i] * 0.80, sR = (leadR + airR + 0.25 * eR) * duck[i] * 0.80, low = bass[i] * 0.40 * duck[i]
             // The music gets crushed on its own and kept under a ceiling. Everything above that belongs to the drums and the sub.
             let hit = min(1, abs(sub[i])), deep = sub[i] * 0.80, shy = 1.1 - 0.45 * hit      // while a boom sounds, everything else steps back
-            let mL = tanh((sL + low) * 1.5) * 0.60 * shy, mR = tanh((sR + low) * 1.5) * 0.60 * shy
+            let calm: Float = firstDrop.contains(i) ? 1.05 - 0.15 * hit : shy
+            let mL = tanh((sL + low) * 1.5) * roof * calm, mR = tanh((sR + low) * 1.5) * roof * calm
             l[i] = (mL + deep + drumL[i] * 0.95) * room + softL[i] * 0.42 * room + voxL[i] * 0.85
             r[i] = (mR + deep + drumR[i] * 0.95) * room + softR[i] * 0.42 * room + voxR[i] * 0.85
             l[i] = tanh(l[i] * 1.15) * 0.97; r[i] = tanh(r[i] * 1.15) * 0.97
