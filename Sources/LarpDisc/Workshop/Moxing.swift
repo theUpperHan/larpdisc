@@ -1,13 +1,15 @@
 import Foundation
 
-/// Laughs you can't get out of your head. Recordings are CC0, see workshop/CREDITS.md.
+/// Laughs you can't get out of your head. The recordings are not in the repo. Without them everything here comes back empty.
 enum Moxing {
     private static func file(_ name: String) -> [Float] {
-        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("workshop/\(name).flac")
+        let url = Workshop.folder.appendingPathComponent("workshop/\(name).flac")
         if let s = try? Sounds.load(url, search: false) { return s.left }
         return []
     }
     static let box = file("laugh-box"), small = file("laugh-box-small"), clown = file("laugh-clown"), old = file("laugh-1897")
+
+    static var recorded: Bool { !box.isEmpty && !file("tag").isEmpty }
 
     private static func play(_ x: [Float], speed: Double) -> [Float] {
         guard x.count > 2 else { return [] }

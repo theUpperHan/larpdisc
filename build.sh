@@ -6,7 +6,6 @@ swift build -c release
 app="build/LarpDisc.app"
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Themes"
 cp themes/*.larpdisc "$app/Contents/Resources/Themes/"
-cp -R themes/*.larpdiscpack "$app/Contents/Resources/Themes/"
 cp icon/AppIcon.icns icon/Document.icns "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/LarpDisc" "$app/Contents/MacOS/LarpDisc"
 cat > "$app/Contents/Info.plist" <<P

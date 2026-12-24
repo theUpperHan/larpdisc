@@ -12,6 +12,7 @@ final class Booth: ObservableObject {
     @Published var padCount = 0
     @Published var crate: [Sound] = Sounds.builtIns()
     @Published var message: String?
+    @Published private(set) var recent = UserDefaults.standard.stringArray(forKey: "recent") ?? []
     /// Sharp: both decks stay full until the very edge, for cutting. Off: a smooth blend.
     @Published var sharp = false { didSet { applyFader() } }
     @Published var loopBeats = [4.0, 4.0]
@@ -333,14 +334,17 @@ final class Booth: ObservableObject {
         } catch { message = "Can't record: \(error.localizedDescription)" }
     }
 
-    func load(_ url: URL, deck: Int) {
+    /// Into the crate, and onto a deck if there's one for it.
+    func load(_ url: URL, deck: Int?) {
         message = "Loading \(url.lastPathComponent)…"
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = Result { try Sounds.load(url) }
             DispatchQueue.main.async {
                 switch result {
                 case .success(let s):
-                    self?.crate.append(s); self?.put(s, on: deck); self?.message = nil
+                    self?.crate.append(s); if let deck { self?.put(s, on: deck) }; self?.message = nil
+                    guard let self else { return }
+                    self.recent = Booth.remember(url.path, in: self.recent); UserDefaults.standard.set(self.recent, forKey: "recent")
                 case .failure: self?.message = "Can't read \(url.lastPathComponent). Copy-protected files won't work."
                 }
             }
@@ -359,9 +363,27 @@ final class Booth: ObservableObject {
 
     func pickFile(deck: Int) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.audio]
+        panel.allowedContentTypes = [.audio]; panel.message = "FLAC, WAV, MP3, M4A or AIFF, for the \(deck == 0 ? "left" : "right") record"
         if panel.runModal() == .OK, let url = panel.url { load(url, deck: deck) }
     }
+    /// Your own music, as many files as you like. The first two go on the decks, the rest wait in the crate.
+    func importMusic() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]; panel.allowsMultipleSelection = true
+        panel.message = "Pick your own music: FLAC, WAV, MP3, M4A or AIFF"; panel.prompt = "Import"
+        if panel.runModal() == .OK { bring(panel.urls) }
+    }
+    /// Decks that are playing keep playing. One file goes to whichever deck is free.
+    static func places(_ count: Int, playing: [Bool]) -> [Int?] {
+        let free = [0, 1].filter { !playing[$0] }
+        return (0..<count).map { $0 < free.count ? free[$0] : nil }
+    }
+    func bring(_ urls: [URL]) {
+        let places = Booth.places(urls.count, playing: decks.map { $0.view.playing || $0.view.held })
+        for (url, deck) in zip(urls, places) { load(url, deck: deck) }
+    }
+    /// The last few files you brought in, newest first.
+    static func remember(_ path: String, in list: [String]) -> [String] { Array(([path] + list.filter { $0 != path }).prefix(10)) }
 
     /// Keys by position on the keyboard. Left hand runs deck A, right hand mirrors it on deck B.
     private func key(_ e: NSEvent) -> Bool {
