@@ -296,6 +296,8 @@ enum SelfTest {
         do {    // the laughs
             let kit = Moxing.kit(), song = Moxing.carol()
             check("four laughs, four pads", kit?.hits.count == 4 && kit?.cues.count == 4 && kit?.oneShot == true, String(format: "%.1fs", kit?.seconds ?? 0))
+            let drums = Sounds.beat(), fake = Sounds.kit("F", [drums, drums])
+            check("a kit is never mistaken for a song", BeatFinder.find(fake.left) != nil && fake.beat == nil && fake.oneShot && fake.cues.count == 2)
             // Does the clown hit the notes? Listen in the middle of each "ha".
             var right = 0, at = 0.0; let eighth = 60.0 / 160 / 2 * 1.05
             for n in Jingle.melody.prefix(11) {

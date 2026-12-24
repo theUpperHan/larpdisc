@@ -22,7 +22,7 @@ final class Sound {
         self.padNames = padNames
         let right = right ?? left
         self.name = name; self.left = left; self.right = right
-        let beat = known ?? BeatFinder.find(left)
+        let beat = known ?? (given == nil ? BeatFinder.find(left) : nil)      // a kit is not a song, however rhythmic
         self.beat = beat
         oneShot = beat == nil && Double(left.count) < 20 * sampleRate
         let step = Int(sampleRate / Sound.detailRate)
