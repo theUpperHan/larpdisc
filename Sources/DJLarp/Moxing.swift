@@ -1,6 +1,6 @@
 import Foundation
 
-/// 魔性: laughs you can't get out of your head. Recordings are CC0, see sounds/CREDITS.md.
+/// Laughs you can't get out of your head. Recordings are CC0, see sounds/CREDITS.md.
 enum Moxing {
     private static func file(_ name: String) -> [Float] {
         let bundled = Bundle.main.resourceURL?.appendingPathComponent("Sounds/\(name).flac")
@@ -64,36 +64,35 @@ enum Moxing {
             let top = piece.map(abs).max() ?? 1
             out += piece.map { tanh($0 / max(0.01, top) * 1.8) }
         }
-        return Sound(name: "魔性", left: out)
+        return Sound(name: "哈哈哈哈", left: out)
     }
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
 
     static func kit() -> Sound? {
         let parts = [carol(), bag(), clownRun(), ancestor()].compactMap { $0 }
-        return parts.isEmpty ? nil : Sounds.kit("魔性 KIT", parts)
+        return parts.isEmpty ? nil : Sounds.kit("哈哈哈哈 KIT", parts)
     }
 
-    /// The shouting kit, from the Mac's voices.
+    /// The shouting kit, from the Mac's voices. The voices themselves are left exactly as they came.
     static func meng(_ said: [Sound?]) -> Sound {
-        let road = said[8].map { Sound(name: "所有的道路", left: $0.left) }
-        return Sounds.kit("猛的 KIT", [bellow("猛的", said[7]?.left, kick: true), bellow("走你", said[6]?.left, kick: true), road, carol()].compactMap { $0 },
-                          levels: [0.98, 0.9, 0.62, 0.62], loud: true)
+        func line(_ n: Int, _ name: String) -> Sound? { said[n].map { Sound(name: name, left: $0.left) } }
+        return Sounds.kit("猛的 KIT", [subwoofer("猛的", said[7]?.left), line(6, "走你"), line(8, "所有的道路"), carol()].compactMap { $0 },
+                          levels: [0.98, 0.56, 0.56, 0.42], loud: true)
     }
 
-    /// A word nobody can miss: a giant, a person and a hamster in unison, with a kick drum under the first syllable.
-    static func bellow(_ name: String, _ voice: [Float]?, kick: Bool) -> Sound? {
+    /// The same voice, untouched, with a bass drop underneath.
+    static func subwoofer(_ name: String, _ voice: [Float]?) -> Sound? {
         guard let voice, voice.count > 100 else { return nil }
-        let layers: [(Double, Float)] = [(0.66, 1), (0.92, 0.8), (1.32, 0.45)]
-        var out = [Float](repeating: 0, count: Int(Double(voice.count) / 0.66) + 4_800)
-        let top = max(0.01, voice.map(abs).max() ?? 1)
-        for (speed, g) in layers { for (i, v) in play(voice, speed: speed).enumerated() { out[i] += tanh(v / top * 3) * g } }
-        if kick {
-            for i in 0..<Int(0.3 * sampleRate) where i < out.count {
-                let t = Double(i) / sampleRate
-                out[i] += Float(tanh(4 * sin(2 * .pi * (52 * t + 8 * (1 - exp(-t * 40))))) * exp(-t * 9)) * 1.1
-            }
+        let top = max(0.01, voice.map(abs).max() ?? 1), long = Int(0.75 * sampleRate)
+        let out: [Float] = (0..<max(voice.count, long)).map { i in
+            let t = Double(i) / sampleRate
+            // Falls from 95 Hz to 46. The faint octaves on top are for speakers that can't go there.
+            let turn: Double = 2 * .pi * (46 * t + 49 / 14 * (1 - exp(-t * 14)))
+            let boom: Double = sin(turn) + 0.30 * sin(turn * 2) + 0.16 * sin(turn * 3)
+            let shape: Double = min(1, t * 250) * exp(-t * 2.6) * min(1, max(0, (0.75 - t) * 12))
+            return (i < voice.count ? voice[i] / top * 0.62 : 0) + Float(boom * shape) * 0.58
         }
-        return Sound(name: name, left: out.map { tanh($0 * 1.6) })
+        return Sound(name: name, left: out)
     }
 }
