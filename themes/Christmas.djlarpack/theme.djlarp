@@ -32,7 +32,7 @@
       "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "再猛", "at": 48 }, { "name": "炸", "at": 78 }]
     },
     {
-      "name": "鹿哥", "loud": true,
+      "name": "疯狂鹿", "loud": true,
       "pads": [
         { "name": "猛的", "file": "sounds/meng.flac", "level": 0.98 },
         { "name": "走你", "file": "sounds/zouni.flac", "level": 0.56 },
@@ -60,5 +60,5 @@
     },
     { "name": "叮当铃铛 慢的", "file": "sounds/jingle-bap.m4a", "bpm": 104, "first": 0 }
   ],
-  "start": ["叮当铃铛", "鹿哥"]
+  "start": ["叮当铃铛", "疯狂鹿"]
 }
