@@ -29,7 +29,7 @@
   "records": [
     {
       "name": "叮当铃铛", "file": "sounds/jingle-rage.m4a", "bpm": 80, "first": 0, "loud": true,
-      "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "再猛", "at": 48 }, { "name": "炸", "at": 78 }]
+      "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "大低音", "at": 48 }, { "name": "炸", "at": 78 }]
     },
     {
       "name": "疯狂鹿", "loud": true,
