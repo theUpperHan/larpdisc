@@ -23,7 +23,7 @@ enum Moxing {
     }
 
     /// A clown's "ha", cut out and tuned, laughing Jingle Bells.
-    static func carol() -> Sound? {
+    static func carol(notes: Int = 11) -> Sound? {
         guard clown.count > Int(1.6 * sampleRate) else { return nil }
         // Pull the cleanest single laughs out of the recording and find out what note each one is.
         let span = Int(0.105 * sampleRate), window = 2_400
@@ -48,7 +48,7 @@ enum Moxing {
         guard !picks.isEmpty else { return nil }
         let eighth = 60.0 / 160 / 2 * 1.05
         var out: [Float] = []
-        for (n, note) in Jingle.melody.prefix(11).enumerated() {
+        for (n, note) in Jingle.melody.prefix(notes).enumerated() {
             let ha = picks[n % picks.count], target = Jingle.hz(Double(Jingle.semitones(note.step))), speed = target / ha.hz
             let slot = Int(note.length * eighth * sampleRate)
             // Long notes laugh twice, three times, as long as it takes.
