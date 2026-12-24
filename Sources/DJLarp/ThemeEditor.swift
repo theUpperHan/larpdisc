@@ -5,7 +5,7 @@ import SwiftUI
 struct ThemeEditor: View {
     @ObservedObject var themes: ThemeStore
     @State private var note: String?
-    private static let sections: [(String, String)] = [("colors", "Colours"), ("fonts", "Type"), ("stage", "Stage"), ("record", "Record"), ("title", "Title"),
+    private static let sections: [(String, String)] = [("colors", "Colours"), ("fonts", "Type"), ("stage", "Stage"), ("record", "Record"), ("title", "Title"), ("wordmark", "Name"),
                                                        ("bpm", "BPM"), ("keys", "Keys"), ("meters", "EQ"), ("fader", "Crossfader"), ("closeup", "Waveforms")]
     var body: some View {
         VStack(spacing: 0) {
@@ -51,7 +51,8 @@ struct ThemeEditor: View {
         switch s.kind {
         case .color:
             ColorPicker(s.label, selection: Binding(get: { t.color(String(s.path.dropFirst(7))) }, set: { themes.change(s.path, Self.hex($0)) }))
-        case .text:
+        case .line: TextField(s.label, text: Binding(get: { t.w(s.path) }, set: { themes.change(s.path, $0) }))
+        case .font:
             Picker(s.label, selection: Binding(get: { t.w(s.path) }, set: { themes.change(s.path, $0) })) {
                 Text("System").tag("system")
                 if t.w(s.path) != "system", !Self.families.contains(t.w(s.path)) { Text("\(t.w(s.path)) (not installed)").tag(t.w(s.path)) }

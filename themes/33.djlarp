@@ -6,7 +6,7 @@
   // A 1960s sleeve, cut at 33 and a third degrees. Three inks, cheap paper, bad registration.
   "colors": {
     "background": "#16110d", "text": "#efe2c4", "line": "#16110d",
-    "a": "#0f4a5a", "b": "#c2321b", "onA": "#efe2c4", "onB": "#efe2c4",
+    "a": "#0f4a5a", "b": "#c2321b", "litA": "a", "litB": "b", "onA": "#efe2c4", "onB": "#efe2c4",
     "record": "#16110d", "needle": "#efe2c4",
     "key": "#efe2c4", "keyText": "#16110d", "accent": "#e5a823"
   },
@@ -15,7 +15,7 @@
     "body": { "family": "Futura", "weight": "medium", "letters": "asis", "spacing": 0 }
   },
   "stage": { "split": "fixed", "angle": 33.3, "beats": false, "grain": 0.5, "halftone": 0.8 },
-  "record": { "style": "cut", "size": 0.86, "x": 0.4, "y": 0.52, "xB": 0.64, "yB": 0.52 },
+  "record": { "style": "cut", "ink": "record", "size": 0.86, "x": 0.4, "y": 0.52, "xB": 0.64, "yB": 0.52 },
   "title": { "size": 132, "lines": 1, "angle": -56.7, "align": "center", "x": 0.86, "y": 0.5, "xB": 0.15, "yB": 0.5, "color": "on", "knockout": false, "misprint": 5 },
   "bpm": { "size": 52, "corner": "outside" },
   "keys": { "style": "block", "align": "center", "slant": 33.3, "gap": 4, "scale": 0.95 },

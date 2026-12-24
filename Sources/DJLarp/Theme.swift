@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything a .djlarp file can set, in one table. It checks files, fills the editor and is what THEMES.md describes.
 enum Kind {
-    case color, text, flag
+    case color, font, line, flag
     case number(ClosedRange<Double>)
     case choice([String])
 }
@@ -14,7 +14,7 @@ struct Slot: Equatable {
 }
 
 struct FontSpec {
-    var family = "system", weight = "bold", width = "standard", letters = "asis", spacing = 0.0
+    var family = "system", chinese = "", weight = "bold", width = "standard", letters = "asis", spacing = 0.0
     static let weights: [(String, Font.Weight)] = [("light", .light), ("regular", .regular), ("medium", .medium), ("semibold", .semibold), ("bold", .bold), ("heavy", .heavy), ("black", .black)]
     static let widths: [(String, Font.Width)] = [("compressed", .compressed), ("condensed", .condensed), ("standard", .standard), ("expanded", .expanded)]
 
@@ -24,19 +24,41 @@ struct FontSpec {
         return base.weight(w).width(FontSpec.widths.first { $0.0 == width }?.1 ?? .standard)
     }
     func set(_ s: String) -> String {
-        switch letters { case "upper": s.uppercased(); case "lower": s.lowercased(); case "title": s == "DJ LARP" ? s : s.capitalized; default: s }
+        switch letters { case "upper": s.uppercased(); case "lower": s.lowercased(); case "title": s.capitalized.replacingOccurrences(of: "Dj Larp", with: "DJ LARP"); default: s }
     }
-    func text(_ s: String, _ size: CGFloat) -> Text { Text(set(s)).font(font(size)).tracking(size * spacing) }
+    /// Chinese gets its own font when the theme names one: the first of the list that's installed.
+    func text(_ s: String, _ size: CGFloat) -> Text {
+        let s = set(s)
+        guard !chinese.isEmpty, s.unicodeScalars.contains(where: FontSpec.isChinese), let name = FontSpec.installed(chinese) else { return Text(s).font(font(size)).tracking(size * spacing) }
+        var runs: [(String, Bool)] = []
+        for c in s {
+            let han = c.unicodeScalars.contains(where: FontSpec.isChinese)
+            if let last = runs.last, last.1 == han || c == " " { runs[runs.count - 1].0.append(c) } else { runs.append((String(c), han)) }
+        }
+        return runs.reduce(Text("")) { $0 + ($1.1 ? Text($1.0).font(.custom(name, fixedSize: size * 1.08)).tracking(-size * 0.09) : Text($1.0).font(font(size)).tracking(size * spacing)) }
+    }
+    private static func isChinese(_ u: Unicode.Scalar) -> Bool { (0x2E80...0x9FFF).contains(u.value) || (0xF900...0xFAFF).contains(u.value) }
+    private static var found: [String: String?] = [:]
+    /// The heaviest cut of the first family that exists here.
+    private static func installed(_ list: String) -> String? {
+        if let known = found[list] { return known }
+        let families = Set(NSFontManager.shared.availableFontFamilies)
+        let name = list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.first { families.contains($0) }.flatMap {
+            NSFontManager.shared.availableMembers(ofFontFamily: $0)?.max { ($0[2] as? Int ?? 0) < ($1[2] as? Int ?? 0) }?[0] as? String
+        }
+        found[list] = name; return name
+    }
 }
 
 struct Theme {
     static let version = 1
     static let sheet = CGSize(width: 1280, height: 860)
-    static let colorNames = ["background", "text", "line", "a", "b", "onA", "onB", "record", "needle", "key", "keyText", "accent"]
+    static let colorNames = ["background", "text", "line", "a", "b", "onA", "onB", "record", "needle", "key", "keyText", "accent", "litA", "litB"]
     static let parts = ["stage", "wordmark", "hint", "rank", "live", "closeupA", "closeupB", "overviewA", "overviewB", "crateA", "crateB",
                         "tempoA", "tempoB", "keysA", "keysB", "keysMix", "eqA", "eqB", "fader"]
     private static func font(_ p: String, _ name: String) -> [Setting] {
-        [Setting(path: "fonts.\(p).family", kind: .text, label: "\(name) font"),
+        [Setting(path: "fonts.\(p).family", kind: .font, label: "\(name) font"),
+         Setting(path: "fonts.\(p).chinese", kind: .line, label: "Chinese font"),
          Setting(path: "fonts.\(p).weight", kind: .choice(FontSpec.weights.map(\.0)), label: "Weight"),
          Setting(path: "fonts.\(p).width", kind: .choice(FontSpec.widths.map(\.0)), label: "Width"),
          Setting(path: "fonts.\(p).letters", kind: .choice(["asis", "upper", "lower", "title"]), label: "Letters"),
@@ -45,6 +67,7 @@ struct Theme {
     static let settings: [Setting] = [
         ("background", "Background"), ("text", "Text"), ("line", "Lines"), ("a", "Deck A"), ("b", "Deck B"), ("onA", "On deck A"), ("onB", "On deck B"),
         ("record", "Record"), ("needle", "Needle"), ("key", "Keys"), ("keyText", "Key text"), ("accent", "Accent"),
+        ("litA", "Deck A, lit"), ("litB", "Deck B, lit"),
     ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + [
         Setting(path: "stage.split", kind: .choice(["fader", "fixed", "none"]), label: "Colour split"),
         Setting(path: "stage.angle", kind: .number(0...60), label: "Split angle"),
@@ -53,6 +76,7 @@ struct Theme {
         Setting(path: "stage.halftone", kind: .number(0...1), label: "Halftone"),
         Setting(path: "stage.snow", kind: .number(0...1), label: "Snow"),
         Setting(path: "record.style", kind: .choice(["disc", "burst", "cut", "vinyl"]), label: "Record"),
+        Setting(path: "record.ink", kind: .choice(["record", "on"]), label: "Record colour"),
         Setting(path: "record.size", kind: .number(0.2...2.5), label: "Record size"),
         Setting(path: "record.x", kind: .number(-0.5...1.5), label: "Record A across"),
         Setting(path: "record.y", kind: .number(-0.5...1.5), label: "Record A down"),
@@ -69,6 +93,9 @@ struct Theme {
         Setting(path: "title.color", kind: .choice(["on", "deck"] + colorNames), label: "Title colour"),
         Setting(path: "title.knockout", kind: .flag, label: "Flip colour over the record"),
         Setting(path: "title.misprint", kind: .number(0...20), label: "Misprint"),
+        Setting(path: "title.snow", kind: .number(0...30), label: "Snow on the letters"),
+        Setting(path: "title.flourish", kind: .flag, label: "Flourish"),
+        Setting(path: "wordmark.text", kind: .line, label: "Name on the door"),
         Setting(path: "bpm.size", kind: .number(10...200), label: "BPM size"),
         Setting(path: "bpm.corner", kind: .choice(["topLeft", "topRight", "bottomLeft", "bottomRight", "outside", "inside", "none"]), label: "BPM corner"),
         Setting(path: "keys.style", kind: .choice(["cell", "block", "outline", "text"]), label: "Key style"),
@@ -104,6 +131,9 @@ struct Theme {
     func color(_ name: String) -> Color { colors[name] ?? .gray }
     func deck(_ i: Int) -> Color { color(i == 0 ? "a" : "b") }
     func on(_ i: Int) -> Color { color(i == 0 ? "onA" : "onB") }
+    /// Deck colour for controls: waveforms, lit keys, meters. Dark deck colours need a brighter one to show up.
+    func lit(_ i: Int) -> Color { colors[i == 0 ? "litA" : "litB"] ?? deck(i) }
+    func onLit(_ i: Int) -> Color { lit(i) == deck(i) ? on(i) : color("background") }
     func at(_ p: String, _ deck: Int) -> CGPoint {
         CGPoint(x: numbers[deck == 1 ? p + ".xB" : ""] ?? numbers[p + ".x"] ?? 0.5, y: numbers[deck == 1 ? p + ".yB" : ""] ?? numbers[p + ".y"] ?? 0.5)
     }
@@ -166,7 +196,7 @@ struct Theme {
     static let fallback: [String: Any]? = try? json(Data(contentsOf: ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp")))
 
     private func spec(_ p: String) -> FontSpec {
-        FontSpec(family: words["fonts.\(p).family"] ?? "system", weight: words["fonts.\(p).weight"] ?? "bold", width: words["fonts.\(p).width"] ?? "standard",
+        FontSpec(family: words["fonts.\(p).family"] ?? "system", chinese: words["fonts.\(p).chinese"] ?? "", weight: words["fonts.\(p).weight"] ?? "bold", width: words["fonts.\(p).width"] ?? "standard",
                  letters: words["fonts.\(p).letters"] ?? "asis", spacing: numbers["fonts.\(p).spacing"] ?? 0)
     }
 
@@ -186,7 +216,7 @@ struct Theme {
                 var text = v as? String, hops = 0
                 while let t = text, Theme.colorNames.contains(t), hops < 5 { text = Theme.value(raw, "colors.\(t)") as? String; hops += 1 }
                 if let c = text.flatMap(Theme.hex) { colors[String(s.path.dropFirst(7))] = c } else { wrong(s.path, v, "a colour like \"#ff3c00\"") }
-            case .text:
+            case .font, .line:
                 if let t = v as? String { words[s.path] = t } else { wrong(s.path, v, "text in quotes") }
             case .flag:
                 if let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() { flags[s.path] = n.boolValue } else { wrong(s.path, v, "true or false") }
@@ -231,7 +261,7 @@ struct Theme {
 
         // Typos
         let known = Set(Theme.settings.map(\.path)).union(["keys.labels", "keys.colors"])
-        let groups = Set(known.map { String($0.split(separator: ".")[0]) }), extra: Set = ["djlarp", "name", "author", "base", "layout", "rows"]
+        let groups = Set(known.map { String($0.split(separator: ".")[0]) }), extra: Set = ["djlarp", "name", "author", "base", "layout", "rows", "records", "start"]
         func walk(_ d: [String: Any], _ prefix: String) {
             for (k, v) in d {
                 let p = prefix + k
@@ -276,7 +306,7 @@ struct Theme {
     }
 
     static func write(_ d: [String: Any]) -> String {
-        let order = ["djlarp", "name", "author", "base", "colors", "fonts", "stage", "record", "title", "bpm", "keys", "meters", "fader", "closeup", "rows", "layout"]
+        let order = ["djlarp", "name", "author", "base", "colors", "fonts", "stage", "wordmark", "record", "title", "bpm", "keys", "meters", "fader", "closeup", "rows", "layout", "records", "start"]
         func quote(_ s: String) -> String { Theme.quote(s) }
         func inline(_ v: Any) -> String { Theme.inline(v) }
         func block(_ v: Any, _ pad: String) -> String {

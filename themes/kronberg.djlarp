@@ -5,7 +5,7 @@
   // A record player from 1962. Less, but louder.
   "colors": {
     "background": "#e3e2dd", "text": "#1c1c1a", "line": "#b9b7b0",
-    "a": "#e4570c", "b": "#2f6b4f", "onA": "#ffffff", "onB": "#ffffff",
+    "a": "#e4570c", "b": "#2f6b4f", "litA": "a", "litB": "b", "onA": "#ffffff", "onB": "#ffffff",
     "record": "#1c1c1a", "needle": "#ffffff",
     "key": "#f6f5f1", "keyText": "#1c1c1a", "accent": "#1c1c1a"
   },
@@ -14,7 +14,7 @@
     "body": { "family": "Helvetica Neue", "weight": "medium", "letters": "lower", "spacing": -0.01 }
   },
   "stage": { "split": "none", "beats": false },
-  "record": { "style": "vinyl", "size": 0.94, "x": 0.63, "y": 0.5, "xB": 0.37, "yB": 0.5 },
+  "record": { "style": "vinyl", "ink": "record", "size": 0.94, "x": 0.63, "y": 0.5, "xB": 0.37, "yB": 0.5 },
   "title": { "size": 40, "lines": 2, "align": "left", "x": 0.026, "y": 0.0, "xB": 0.73, "yB": 0.0, "color": "text", "knockout": false },
   "bpm": { "size": 40, "corner": "outside" },
   "keys": { "style": "block", "align": "center", "radius": 40, "gap": 8, "scale": 0.66 },

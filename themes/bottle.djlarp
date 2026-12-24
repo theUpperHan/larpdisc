@@ -1,0 +1,14 @@
+{
+  "djlarp": 1,
+  "name": "Bottle",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // Two in the morning, still outside.
+  "colors": {
+    "background": "#06231b", "text": "#e2ff8a", "line": "#17473a",
+    "a": "#0b4a37", "b": "#d3ff52", "onA": "#d3ff52", "onB": "#0b4a37", "litA": "#35b583",
+    "record": "#d3ff52", "needle": "#ff8fd0",
+    "key": "#06231b", "keyText": "#e2ff8a", "accent": "#ff8fd0"
+  },
+  "record": { "ink": "on" }
+}

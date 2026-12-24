@@ -1,0 +1,14 @@
+{
+  "djlarp": 1,
+  "name": "Oxblood",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // Lipstick on a wine glass.
+  "colors": {
+    "background": "#24060f", "text": "#ffc2dc", "line": "#571a2c",
+    "a": "#5c0f24", "b": "#ffb0d3", "onA": "#ffb0d3", "onB": "#5c0f24", "litA": "#f0527f",
+    "record": "#ffb0d3", "needle": "#ff4a1c",
+    "key": "#24060f", "keyText": "#ffc2dc", "accent": "#ff4a1c"
+  },
+  "record": { "ink": "on" }
+}

@@ -92,14 +92,16 @@ struct StageArt: View {
         c.fill(flakes, with: .color(.white.opacity(0.9)))
     }
 
+    /// "on" prints the record in the same ink as the title, so each side is two colours and nothing else.
+    private func recordInk(_ i: Int) -> Color { theme.w("record.ink") == "on" ? theme.on(i) : theme.color("record") }
     private func disc(_ c: GraphicsContext, _ i: Int, _ mid: CGPoint, _ r: CGFloat) {
-        c.fill(circle(mid, r), with: .color(theme.color("record")))
+        c.fill(circle(mid, r), with: .color(recordInk(i)))
         var n = c; n.clip(to: circle(mid, r)); n.translateBy(x: mid.x, y: mid.y); n.rotate(by: turn(i))
         n.fill(Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: -r * 0.07, y: -r)); $0.addLine(to: CGPoint(x: r * 0.07, y: -r)); $0.closeSubpath() }, with: .color(theme.color("needle")))
     }
 
     private func vinyl(_ c: GraphicsContext, _ i: Int, _ mid: CGPoint, _ r: CGFloat, cut: Bool) {
-        let ink = theme.color("record"), label = theme.deck(i), paper = theme.on(i)
+        let same = theme.w("record.ink") == "on", ink = recordInk(i), label = theme.deck(i), paper = same ? theme.deck(i) : theme.on(i)
         func face(_ c: GraphicsContext, _ mid: CGPoint, _ label: Color) {
             c.fill(circle(mid, r), with: .color(ink))
             for k in stride(from: 0.42, to: 0.97, by: 0.045) { c.stroke(circle(mid, r * k), with: .color(paper.opacity(k > 0.67 && k < 0.7 ? 0.5 : 0.16)), lineWidth: 1) }
@@ -142,7 +144,7 @@ struct StageArt: View {
             let q = inner + far, x = mid.x + p.sin * q, y = mid.y - p.cos * q
             if p.big { big.addRect(CGRect(x: x, y: y, width: 2.1, height: 2.1)) } else { small.addRect(CGRect(x: x, y: y, width: 1.2, height: 1.2)) }
         }
-        let ink = GraphicsContext.Shading.color(theme.color("record"))
+        let ink = GraphicsContext.Shading.color(recordInk(i))
         c.fill(small, with: ink); c.fill(big, with: ink)
     }
 
@@ -172,9 +174,34 @@ struct StageArt: View {
         }
         let choice = theme.w("title.color"), color = choice == "deck" ? theme.deck(i) : choice == "on" ? theme.on(i) : theme.color(choice)
         let off = theme.n("title.misprint") * scale
+        if theme.f("title.flourish") {
+            // A ribbon under the last word: thin, thick, thin, with a curl at the end.
+            var t = c; t.translateBy(x: box.minX + box.width * p.x, y: box.height * p.y + CGFloat(words.count) * line + final * 0.02)
+            let w = max(final * 1.6, min(box.width * 0.62, probe * fit)), h = final * 0.16
+            let ribbon = Path { q in
+                q.move(to: CGPoint(x: 0, y: h * 0.7))
+                q.addCurve(to: CGPoint(x: w, y: h * 0.1), control1: CGPoint(x: w * 0.3, y: -h * 0.5), control2: CGPoint(x: w * 0.6, y: h * 1.3))
+                q.addCurve(to: CGPoint(x: w * 0.93, y: -h * 0.75), control1: CGPoint(x: w * 1.1, y: -h * 0.35), control2: CGPoint(x: w * 1.03, y: -h * 1.05))
+                q.addCurve(to: CGPoint(x: w * 0.95, y: -h * 0.35), control1: CGPoint(x: w * 0.89, y: -h * 0.6), control2: CGPoint(x: w * 0.91, y: -h * 0.36))
+                q.addCurve(to: CGPoint(x: w * 0.985, y: h * 0.12), control1: CGPoint(x: w * 1.0, y: -h * 0.42), control2: CGPoint(x: w * 1.02, y: -h * 0.1))
+                q.addCurve(to: CGPoint(x: 0, y: h * 0.7), control1: CGPoint(x: w * 0.62, y: h * 2.0), control2: CGPoint(x: w * 0.3, y: h * 0.05))
+                q.closeSubpath()
+            }
+            t.fill(ribbon, with: .color(color))
+            if let disc { var k = c; k.clip(to: disc); k.translateBy(x: box.minX + box.width * p.x, y: box.height * p.y + CGFloat(words.count) * line + final * 0.02); k.fill(ribbon, with: .color(theme.deck(i))) }
+        }
         if off > 0 { draw(c, theme.color("accent"), off) }
-        draw(c, color)
-        if let disc { var k = c; k.clip(to: disc); draw(k, theme.deck(i)) }
+        // Snow lies on whatever faces up: white letters first, then the same letters a little lower, kept inside the first.
+        let snow = theme.n("title.snow") * scale
+        func letters(_ c: GraphicsContext, _ color: Color, _ cap: Color) {
+            guard snow > 0 else { return draw(c, color) }
+            c.drawLayer { layer in
+                draw(layer, cap)
+                var inside = layer; inside.blendMode = .sourceAtop; inside.translateBy(x: 0, y: snow); draw(inside, color)
+            }
+        }
+        letters(c, color, .white)
+        if let disc { var k = c; k.clip(to: disc); letters(k, theme.deck(i), theme.color("accent")) }
     }
 
     private func bpm(_ c: GraphicsContext, _ i: Int, _ box: CGRect, _ s: CGSize) {

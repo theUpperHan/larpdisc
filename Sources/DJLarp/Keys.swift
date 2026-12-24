@@ -19,9 +19,9 @@ extension Booth {
         case "pad1", "pad2", "pad3", "pad4":
             let k = Int(name.suffix(1))! - 1
             var title = v.pads[k] == nil ? "Set" : "Pad"
-            if let at = v.pads[k], let s = v.sound, k < s.padNames.count, abs(s.cues[k] - at) < 0.001 { title = s.padNames[k].capitalized }
+            if let at = v.pads[k], let s = v.sound, k < s.padNames.count, abs(s.cues[k] - at) < 0.001 { title = s.padNames[k] == s.padNames[k].uppercased() ? s.padNames[k].capitalized : s.padNames[k] }
             let near = v.pads[k].map { p in v.playing && v.position >= p - 0.05 && !v.pads.compactMap { $0 }.contains { $0 > p && $0 <= v.position } } ?? false
-            return KeyInfo(title: title, hint: i == 0 ? "\(k + 1)" : ["7", "8", "9", "0"][k], on: near, press: { self.pad(i, k) }, extra: ("Clear", { deck.clearPad(k) }))
+            return KeyInfo(title: title, hint: i == 0 ? "\(k + 1)" : ["7", "8", "9", "0"][k], on: near, press: { self.pad(i, k) }, extra: v.sound.map { !$0.parts.isEmpty } ?? false ? ("Put another sound here…", { self.choosePad(i, k) }) : ("Clear", { deck.clearPad(k) }))
         case "loop":
             let b = loopBeats[i], size = b == 0.25 ? "¼" : b == 0.5 ? "½" : "\(Int(b))"
             return KeyInfo(title: "Loop \(size)", hint: h("D", "K"), on: v.loop != nil, press: { self.toggleLoop(i) }, extra: ("Twice as long", { self.resizeLoop(i, by: 2) }))
@@ -93,8 +93,8 @@ struct KeyGroup: View {
 
     @ViewBuilder private func key(_ name: String, _ size: CGSize, _ lean: CGFloat) -> some View {
         let deck = group == "keysB" ? 1 : 0, info = booth.key(name, deck: deck, themes: themes)
-        let face = KeyCap(theme: theme, name: name, info: info, tint: group == "keysMix" ? theme.color("accent") : theme.deck(deck),
-                          onTint: group == "keysMix" ? theme.color("background") : theme.on(deck), size: size, lean: lean, scale: scale)
+        let face = KeyCap(theme: theme, name: name, info: info, tint: group == "keysMix" ? theme.color("accent") : theme.lit(deck),
+                          onTint: group == "keysMix" ? theme.color("background") : theme.onLit(deck), size: size, lean: lean, scale: scale)
         if let hold = info.hold {
             face.gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !info.on { hold(true) } }.onEnded { _ in hold(false) })
                 .accessibilityAddTraits(.isButton)

@@ -1,4 +1,4 @@
-# Making a DJ LARP theme
+# Making a DJ LARP theme or pack
 
 A theme is one text file ending in `.djlarp`. It can change every colour, font, key, record and position on the screen. It's JSON, with comments and trailing commas allowed. Themes hold settings only: nothing in one can run, and opening a stranger's theme can't do anything but look ugly.
 
@@ -23,7 +23,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 
 **Don't want to write files?** Press ⌘E. Every setting has a control, and you can drag things around the stage. Save makes the file for you, ready to send to someone.
 
-**N** steps through your themes, even while live.
+**N** steps through your themes and packs, even while live.
 
 ## Colours
 
@@ -32,7 +32,8 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | Name | Used for |
 |---|---|
 | `background`, `text`, `line` | The window |
-| `a`, `b` | Each deck, and its keys when lit |
+| `a`, `b` | Each deck, and its waveform and keys when lit |
+| `litA`, `litB` | Optional. A brighter version for waveforms and lit keys, when the deck colour is too dark to show on the background |
 | `onA`, `onB` | Whatever sits on those colours |
 | `record`, `needle` | The record |
 | `key`, `keyText` | Keys that aren't lit |
@@ -47,6 +48,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `family` | `"system"` or the name of an installed font. Missing fonts fall back. |
 | `weight` | `light` `regular` `medium` `semibold` `bold` `heavy` `black` |
 | `width` | `compressed` `condensed` `standard` `expanded` |
+| `chinese` | Font for Chinese characters. A list works: `"Xingkai SC, Kaiti SC"` uses the first one installed. |
 | `letters` | `asis` `upper` `lower` `title` |
 | `spacing` | -0.12 to 0.3, as a share of the size |
 
@@ -59,6 +61,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `stage.beats` | Four columns that count the beat |
 | `stage.grain`, `stage.halftone`, `stage.snow` | 0 to 1. Snow rides on the records, so scratching stirs it. |
 | `record.style` | `disc`, `burst` (drawn from the sound), `cut` (sliced along the angle), `vinyl` |
+| `record.ink` | `record` uses that colour. `on` prints the record in the title's colour, so each deck is just two inks. |
 | `record.size` | 0.2 to 2.5 times the stage height |
 | `record.x`, `record.y` | Centre, as a share of the deck's half. `xB` and `yB` move deck B on its own. |
 | `title.size`, `title.lines` | Long names shrink to fit |
@@ -67,6 +70,9 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `title.color` | `on`, `deck` or any colour name |
 | `title.knockout` | Flips the colour where the title crosses the record |
 | `title.misprint` | 0 to 20: a second ink, badly lined up |
+| `title.snow` | 0 to 30: snow lying on the letters |
+| `title.flourish` | A ribbon under the name |
+| `wordmark.text` | What it says in the top left |
 | `bpm.size`, `bpm.corner` | `topLeft` `topRight` `bottomLeft` `bottomRight` `outside` `inside` `none` |
 | `closeup.bar`, `closeup.space` | Waveform bars |
 
@@ -112,6 +118,42 @@ Every part has a frame, `[x, y, width, height]`, on a sheet 1280 wide and 860 ta
 Parts: `stage` `wordmark` `hint` `rank` `live` `closeupA` `closeupB` `overviewA` `overviewB` `crateA` `crateB` `tempoA` `tempoB` `keysA` `keysB` `keysMix` `eqA` `eqB` `fader`
 
 `size`, `color` and `align` work on the text parts. Keep the top left 80 by 30 clear for the window buttons.
+
+## Packs: a look that brings its own sounds
+
+A pack is a folder ending in `.djlarpack`. Finder shows it as one file. Inside is a theme called `theme.djlarp` and whatever sound files it uses:
+
+```
+Christmas.djlarpack
+  theme.djlarp
+  sounds/jingle-rage.m4a
+  sounds/meng.flac
+```
+
+The theme gets two more entries. `records` is what goes in the crate. `start` is what's on deck A and B when the pack goes on.
+
+```json
+"records": [
+  {
+    "name": "My Song", "file": "sounds/song.flac", "bpm": 80, "first": 0,
+    "pads": [{ "name": "Intro", "at": 0 }, { "name": "Drop", "at": 12 }]
+  },
+  {
+    "name": "My Kit",
+    "pads": [{ "name": "Hey", "file": "sounds/hey.wav" }, { "name": "Ho", "file": "sounds/ho.wav", "level": 0.6 }]
+  }
+],
+"start": ["My Song", "My Kit"]
+```
+
+- **A song** has one file. Its pads are places in it, in seconds. Leave out `bpm` and DJ LARP works it out. `first` is the first beat, in seconds.
+- **A kit** has one file per pad, up to four. `level` is 0.05 to 1.
+- `"loud": true` lets a record ignore the automatic levelling.
+- FLAC, WAV, MP3, M4A and AIFF all work. Files must be inside the folder.
+
+Take the pack off and its sounds go with it. Double-click a pack to install it, like a theme. To send one to somebody, zip it.
+
+You can also swap one pad without making a pack: right-click a pad on a kit and choose **Put another sound here…**
 
 ## Have an AI make one
 

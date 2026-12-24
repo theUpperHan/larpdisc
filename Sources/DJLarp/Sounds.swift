@@ -14,7 +14,9 @@ enum Sounds {
             hits.append((start, Double(all.count) / sampleRate + 0.02))
             all += gap
         }
-        return Sound(name: name, left: all, padNames: parts.map { $0.name.uppercased().filter { $0.isLetter || $0.isNumber || $0 == " " } }, loud: loud, hits: hits)
+        let kit = Sound(name: name, left: all, padNames: parts.map { $0.name.uppercased().filter { $0.isLetter || $0.isNumber || $0 == " " } }, loud: loud, hits: hits)
+        kit.parts = parts; kit.levels = levels
+        return kit
     }
 
     private static func normalise(_ x: [Float], _ peak: Float = 0.85) -> [Float] {
@@ -164,7 +166,7 @@ enum Sounds {
         return Sound(name: "DUB SIREN", left: normalise(out, 0.5))
     }
 
-    static func load(_ url: URL) throws -> Sound {
+    static func load(_ url: URL, search: Bool = true) throws -> Sound {
         let file = try AVAudioFile(forReading: url)
         let source = file.processingFormat
         let frames = AVAudioFrameCount(min(file.length, Int64(source.sampleRate * 15 * 60)))
@@ -172,10 +174,10 @@ enum Sounds {
             throw CocoaError(.fileReadCorruptFile)
         }
         try file.read(into: input, frameCount: frames)
-        return try convert([input], name: url.deletingPathExtension().lastPathComponent.uppercased())
+        return try convert([input], name: url.deletingPathExtension().lastPathComponent.uppercased(), search: search)
     }
 
-    static func convert(_ buffers: [AVAudioPCMBuffer], name: String) throws -> Sound {
+    static func convert(_ buffers: [AVAudioPCMBuffer], name: String, search: Bool = true) throws -> Sound {
         guard let from = buffers.first?.format,
               let to = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2),
               let converter = AVAudioConverter(from: from, to: to) else { throw CocoaError(.fileReadCorruptFile) }
@@ -192,7 +194,7 @@ enum Sounds {
         let n = Int(out.frameLength)
         guard n > 4, let d = out.floatChannelData else { throw CocoaError(.fileReadCorruptFile) }
         return Sound(name: name, left: Array(UnsafeBufferPointer(start: d[0], count: n)),
-                     right: Array(UnsafeBufferPointer(start: d[1], count: n)))
+                     right: Array(UnsafeBufferPointer(start: d[1], count: n)), hits: search ? nil : [])
     }
 }
 

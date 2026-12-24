@@ -23,7 +23,7 @@ final class Booth: ObservableObject {
     var onNextTheme: (() -> Void)?
     private let engine = AVAudioEngine()
     private var source: AVAudioSourceNode?
-    private var shelf = [0, 2]         // crate index on each deck
+    private var packed: [Sound] = [], packTurn = 0     // records that came with the theme
     private let recorder = Recorder()
     private let hype = HypeMan()
     private var timer: Timer?
@@ -75,35 +75,44 @@ final class Booth: ObservableObject {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let jingle = Jingle.record()
-            DispatchQueue.main.async { self?.crate.append(jingle) }
+        hype.say(["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."].map { ($0, "") }) { [weak self] said in
+            let lines = said.compactMap { $0 }
+            if !lines.isEmpty { self?.crate.append(Sounds.kit("HYPE KIT", lines)) }
         }
-        hype.say(Jingle.shouts + Booth.english.map { ($0, "") }) { [weak self] said in self?.fillCrate(said) }
     }
-    private static let english = ["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ.", "Ho! Ho! Ho!", "Merry Larpmas!"]
 
-    /// Records made from the Mac's own voice, once it has finished talking.
-    private func fillCrate(_ said: [Sound?]) {
-        func line(_ n: Int, _ name: String) -> Sound? { said[n].map { Sound(name: name, left: $0.left) } }
-        let e = Jingle.shouts.count, hype = (0..<4).compactMap { line(e + $0, Booth.english[$0]) }
-        if !hype.isEmpty { crate.append(Sounds.kit("HYPE KIT", hype)) }
-        crate.append(Sounds.kit("SLEIGH KIT", [Jingle.sleighBells(), Jingle.chime(), line(e + 4, "HO HO"), line(e + 5, "LARPMAS")].compactMap { $0 }))
-        let meng = Moxing.meng(said)
-        crate.append(meng)
-        if let kit = Moxing.kit() { crate.append(kit) }
-        let voices = Jingle.voices(said)
+    /// Puts a pack's records at the front of the crate, or takes the last pack's away again.
+    /// Whatever is playing keeps playing.
+    func use(pack folder: URL?, _ raw: [String: Any]) {
+        packTurn += 1; let turn = packTurn
+        let old = packed; packed = []
+        crate.removeAll { s in old.contains { $0 === s } }
+        func idle(_ i: Int) -> Bool { let v = decks[i].view; return !v.playing && !v.held && !live }
+        for i in 0...1 where idle(i) && old.contains(where: { $0 === decks[i].view.sound }) { put(crate[i == 0 ? 0 : 2], on: i) }
+        guard let folder else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let rage = Jingle.rage(voices: voices)
+            let found = Pack.records(raw, in: folder)
             DispatchQueue.main.async {
-                guard let self else { return }
-                self.crate.append(rage)
-                // All December it's already on the platters, unless you got there first.
-                guard Calendar.current.component(.month, from: Date()) == 12, !self.live, !self.decks.contains(where: { $0.view.playing || $0.view.held }) else { return }
-                if self.decks[0].view.sound === self.crate[0] { self.put(rage, on: 0) }
-                if self.decks[1].view.sound === self.crate[2] { self.put(meng, on: 1) }
+                guard let self, self.packTurn == turn else { return }
+                self.packed = found.sounds
+                self.crate.insert(contentsOf: found.sounds, at: 0)
+                for (i, name) in found.start.prefix(2).enumerated() where idle(i) { if let s = found.sounds.first(where: { $0.name == name }) { self.put(s, on: i) } }
+                if !found.problems.isEmpty { self.message = found.problems.joined(separator: "  ") }
             }
         }
+    }
+
+    /// Your own sound on a pad. Kits only: on a song, pads are places in the song.
+    func choosePad(_ deck: Int, _ i: Int) {
+        guard let kit = decks[deck].view.sound, i < kit.parts.count else { message = "Put a kit on this deck first. On a song, pads are spots in the song."; return }
+        let panel = NSOpenPanel(); panel.allowedContentTypes = [.audio]
+        guard panel.runModal() == .OK, let url = panel.url, let s = try? Sounds.load(url, search: false) else { return }
+        let name = url.deletingPathExtension().lastPathComponent, short = Array(s.left.prefix(Int(12 * sampleRate)))
+        var parts = kit.parts; parts[i] = Sound(name: String(name.prefix(16)), left: short, hits: [])
+        let new = Sounds.kit(kit.name, parts, levels: kit.levels)
+        if let at = crate.firstIndex(where: { $0 === kit }) { crate[at] = new }
+        if let at = packed.firstIndex(where: { $0 === kit }) { packed[at] = new }
+        put(new, on: deck)
     }
 
     private func startAudio() {
@@ -291,12 +300,11 @@ final class Booth: ObservableObject {
     func nextCut(_ deck: Int) { decks[deck].setCut(Cut(rawValue: (decks[deck].view.cut.rawValue + 1) % Cut.allCases.count)!) }
 
     func put(_ sound: Sound, on deck: Int) {
-        if let i = crate.firstIndex(where: { $0 === sound }) { shelf[deck] = i }
         arrive(deck)
         decks[deck].load(sound)
         keepInSync(jump: true)
     }
-    func nextRecord(_ deck: Int) { put(crate[(shelf[deck] + 1) % crate.count], on: deck) }
+    func nextRecord(_ deck: Int) { put(crate[((crate.firstIndex { $0 === decks[deck].view.sound } ?? -1) + 1) % crate.count], on: deck) }
 
     func toggleRecording() {
         if recordingSince != nil {
@@ -334,7 +342,7 @@ final class Booth: ObservableObject {
 
     /// A song or a theme, from wherever: dropped, double-clicked or passed at launch.
     func open(_ url: URL, deck: Int, themes: ThemeStore) {
-        guard url.pathExtension.lowercased() == "djlarp" else { return load(url, deck: deck) }
+        guard ["djlarp", "djlarpack"].contains(url.pathExtension.lowercased()) else { return load(url, deck: deck) }
         let said = themes.bring(url)
         message = said
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in if self?.message == said { self?.message = nil } }

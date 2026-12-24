@@ -1,0 +1,14 @@
+{
+  "djlarp": 1,
+  "name": "Tomato",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // Hot red, cold blue.
+  "colors": {
+    "background": "#2b0703", "text": "#c9e2ff", "line": "#5a1c12",
+    "a": "#e5311a", "b": "#bcdcff", "onA": "#bcdcff", "onB": "#c8230f", "litA": "#ff5a3c",
+    "record": "#bcdcff", "needle": "#fff3e6",
+    "key": "#2b0703", "keyText": "#c9e2ff", "accent": "#fff3e6"
+  },
+  "record": { "ink": "on" }
+}
