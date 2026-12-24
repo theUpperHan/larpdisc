@@ -68,12 +68,12 @@ enum Moxing {
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
 
-    // MARK: 库奇马奇
+    // MARK: 乌奇玛奇艺给给
 
     /// The producer tag, in the user's own voice. The hiss in "qi" is held down, an octave below gives it weight,
-    /// and the last word repeats off into the distance. `pitch` moves the whole thing up or down.
-    static func tag(pitch: Double = 1) -> [Float] {
-        let raw = file("tag"); guard raw.count > 10_000 else { return [] }
+    /// and the last word repeats off into the distance. `pitch` moves the whole thing up or down, `from` skips into it, in seconds.
+    static func tag(pitch: Double = 1, from: Double = 0) -> [Float] {
+        let raw = Array(file("tag").dropFirst(Int(from * sampleRate))); guard raw.count > 10_000 else { return [] }
         func calm(_ x: [Float]) -> [Float] {      // when the top is louder than the voice under it, turn the top down
             var a: Float = 0, b: Float = 0, top: Float = 0, body: Float = 0
             return x.map { v in
