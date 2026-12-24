@@ -1,0 +1,27 @@
+{
+  "djlarp": 1,
+  "name": "Silent Night",
+  "author": "DJ LARP",
+  // It will not be silent.
+  "colors": {
+    "background": "#081a13", "text": "#fff4dc", "line": "#1d3a2d",
+    "a": "#b8141f", "b": "#0d5e3b", "onA": "#fff4dc", "onB": "#fff4dc",
+    "record": "#0b0b0b", "needle": "#f3c14b",
+    "key": "#12291f", "keyText": "#fff4dc", "accent": "#f3c14b"
+  },
+  "fonts": {
+    "display": { "family": "Snell Roundhand", "weight": "black", "letters": "title", "spacing": 0 },
+    "body": { "family": "Avenir Next", "weight": "bold", "letters": "asis", "spacing": 0 }
+  },
+  "stage": { "split": "fader", "beats": false, "snow": 1, "grain": 0.15 },
+  "record": { "style": "vinyl", "size": 1.1, "x": 0.66, "y": 0.74, "xB": 0.66, "yB": 0.74 },
+  "title": { "size": 172, "lines": 2, "align": "left", "x": 0.04, "y": 0.02, "color": "on", "knockout": false, "misprint": 3 },
+  "bpm": { "size": 52, "corner": "bottomLeft" },
+  "keys": { "style": "block", "align": "left", "radius": 10, "gap": 5, "scale": 0.8, "labels": { "slip": "Sleigh" } },
+  "closeup": { "bar": 4, "space": 3 },
+  "layout": {
+    "keysA": [12, 610, 460, 210],
+    "keysB": [808, 610, 460, 210],
+    "keysMix": [486, 610, 308, 36]
+  }
+}

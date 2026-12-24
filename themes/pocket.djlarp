@@ -1,0 +1,31 @@
+{
+  "djlarp": 1,
+  "name": "Pocket",
+  "author": "DJ LARP",
+  // One colour, one battery, under the covers.
+  "colors": {
+    "background": "#a3b18a", "text": "#1d2a16", "line": "#1d2a16",
+    "a": "#1d2a16", "b": "#1d2a16", "onA": "#a3b18a", "onB": "#a3b18a",
+    "record": "#1d2a16", "needle": "#a3b18a",
+    "key": "#a3b18a", "keyText": "#1d2a16", "accent": "#1d2a16"
+  },
+  "fonts": {
+    "display": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.06 },
+    "body": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.04 }
+  },
+  "stage": { "split": "none", "beats": false },
+  "record": { "style": "burst", "size": 1.05, "x": 0.5, "y": 0.56 },
+  "title": { "size": 44, "lines": 2, "align": "center", "x": 0.5, "y": 0.56, "color": "text", "knockout": false },
+  "bpm": { "size": 44, "corner": "outside" },
+  "keys": { "style": "outline", "align": "left", "gap": 6, "scale": 0.62 },
+  "fader": { "style": "handle" },
+  "closeup": { "bar": 5, "space": 1 },
+  "layout": {
+    "wordmark": { "frame": [84, 10, 130, 32], "size": 18 },
+    "live": { "frame": [1120, 10, 148, 32], "size": 13 },
+    "keysA": [12, 612, 460, 206],
+    "keysB": [808, 612, 460, 206],
+    "keysMix": [484, 612, 312, 34],
+    "fader": [488, 772, 304, 40]
+  }
+}

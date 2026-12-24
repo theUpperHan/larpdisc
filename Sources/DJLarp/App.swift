@@ -1,9 +1,11 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 
 @main
 struct Main {
     static func main() {
+        if let i = CommandLine.arguments.firstIndex(of: "--export"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run() ? 0 : 1) }
         DJLarpApp.main()
     }
@@ -90,4 +92,30 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { booth.setLive(false) }
+}
+
+/// `--export folder`: writes the Christmas records as FLAC files.
+enum Export {
+    static func run(to folder: String) -> Never {
+        let hype = HypeMan()
+        func save(_ s: Sound, _ name: String) {
+            let url = URL(fileURLWithPath: folder).appendingPathComponent(name + ".flac")
+            do {
+                let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
+                let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatFLAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 24])
+                let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(s.left.count))!
+                buffer.frameLength = buffer.frameCapacity
+                for (c, side) in [s.left, s.right].enumerated() { side.withUnsafeBufferPointer { buffer.floatChannelData![c].update(from: $0.baseAddress!, count: side.count) } }
+                try file.write(from: buffer)
+                print("wrote", url.path)
+            } catch { print("failed", url.path, error.localizedDescription) }
+        }
+        hype.say(Jingle.shouts) { said in
+            print("voices:", said.map { "\($0.name) \(String(format: "%.1fs", $0.seconds))" })
+            save(Jingle.rage(voices: Jingle.shouts.map { s in said.first { $0.name == s }?.left ?? [] }), "jingle-rage")
+            save(Jingle.record(), "jingle-bap")
+            exit(0)
+        }
+        RunLoop.main.run(); exit(1)
+    }
 }

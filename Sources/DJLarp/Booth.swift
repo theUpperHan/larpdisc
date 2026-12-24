@@ -75,8 +75,34 @@ final class Booth: ObservableObject {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
-        hype.say(["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."]) { [weak self] in
-            if !$0.isEmpty { self?.crate.append(Sounds.kit("HYPE KIT", $0)) }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let jingle = Jingle.record()
+            DispatchQueue.main.async { self?.crate.append(jingle) }
+        }
+        hype.say(Jingle.shouts + ["Ho! Ho! Ho!", "Merry Larpmas!", "Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."]) { [weak self] said in
+            self?.fillCrate(said)
+        }
+    }
+
+    /// Records made from the Mac's own voice, once it has finished talking.
+    private func fillCrate(_ said: [Sound]) {
+        func line(_ s: String, _ name: String) -> Sound? { said.first { $0.name == s }.map { Sound(name: name, left: $0.left) } }
+        let hype = ["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."].compactMap { line($0, $0) }
+        if !hype.isEmpty { crate.append(Sounds.kit("HYPE KIT", hype)) }
+        crate.append(Sounds.kit("SLEIGH KIT", [Jingle.sleighBells(), Jingle.chime(), line("Ho! Ho! Ho!", "HO HO"), line("Merry Larpmas!", "LARPMAS")].compactMap { $0 }))
+        let meng = Sounds.kit("猛的 KIT", [line(Jingle.shouts[4], "猛的"), line(Jingle.shouts[3], "走你"), line(Jingle.shouts[2], "已读不回"), Jingle.sleighBells()].compactMap { $0 })
+        crate.append(meng)
+        let voices = Jingle.shouts.map { s in said.first { $0.name == s }?.left ?? [] }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let rage = Jingle.rage(voices: voices)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.crate.append(rage)
+                // All December it's already on the platters, unless you got there first.
+                guard Calendar.current.component(.month, from: Date()) == 12, !self.live, !self.decks.contains(where: { $0.view.playing || $0.view.held }) else { return }
+                if self.decks[0].view.sound === self.crate[0] { self.put(rage, on: 0) }
+                if self.decks[1].view.sound === self.crate[2] { self.put(meng, on: 1) }
+            }
         }
     }
 

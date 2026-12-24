@@ -18,7 +18,7 @@ final class Sound {
     /// Short records without a beat play once and stop, like a sampler pad.
     let oneShot: Bool
 
-    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = []) {
+    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil) {
         self.padNames = padNames
         let right = right ?? left
         self.name = name; self.left = left; self.right = right
@@ -54,7 +54,7 @@ final class Sound {
             }
         }
         self.hits = hits
-        if let beat {
+        if let chosen { cues = chosen } else if let beat {
             // Four spots spread over the track, each on a phrase.
             let beats = max(4, Int(((Double(left.count) / sampleRate - beat.offset) * beat.bpm / 60 + 0.01).rounded(.down)))
             let phrase = beats >= 128 ? 32 : beats >= 64 ? 16 : beats >= 16 ? 4 : 1

@@ -1,0 +1,45 @@
+{
+  "djlarp": 1,
+  "name": "Studio",
+  "author": "DJ LARP",
+  // For work. Waveforms first, everything else quiet.
+  "colors": {
+    "background": "#17181a", "text": "#d5d7da", "line": "#303236",
+    "a": "#7fb2e5", "b": "#e0a46a", "onA": "#101113", "onB": "#101113",
+    "record": "#0c0d0e", "needle": "#d5d7da",
+    "key": "#232528", "keyText": "#c6c9cd", "accent": "#d5d7da"
+  },
+  "fonts": {
+    "display": { "family": "system", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.01 },
+    "body": { "family": "system", "weight": "medium", "width": "standard", "letters": "asis", "spacing": 0 }
+  },
+  "stage": { "split": "none", "beats": false },
+  "record": { "style": "disc", "size": 0.86, "x": 0.19, "y": 0.5, "xB": 0.81, "yB": 0.5 },
+  "title": { "size": 32, "lines": 1, "align": "left", "x": 0.39, "y": 0.06, "xB": 0.025, "yB": 0.06, "color": "text", "knockout": false },
+  "bpm": { "size": 46, "corner": "inside" },
+  "keys": { "style": "block", "align": "left", "radius": 3, "gap": 4, "scale": 0.68 },
+  "meters": { "style": "knobs" },
+  "fader": { "style": "handle" },
+  "closeup": { "bar": 1, "space": 1 },
+  "layout": {
+    "wordmark": { "frame": [84, 8, 120, 28], "size": 14 },
+    "hint": { "frame": [220, 8, 620, 28], "size": 13 },
+    "rank": null,
+    "live": { "frame": [1140, 9, 124, 26], "size": 13 },
+    "closeupA": [0, 46, 1280, 96],
+    "closeupB": [0, 144, 1280, 96],
+    "stage": [0, 248, 1280, 250],
+    "overviewA": [250, 318, 374, 54],
+    "overviewB": [656, 318, 374, 54],
+    "keysA": [16, 512, 480, 240],
+    "keysB": [784, 512, 480, 240],
+    "keysMix": [512, 512, 256, 36],
+    "eqA": [512, 564, 120, 100],
+    "eqB": [648, 564, 120, 100],
+    "fader": [512, 700, 256, 52],
+    "tempoA": [16, 768, 480, 30],
+    "tempoB": [784, 768, 480, 30],
+    "crateA": { "frame": [16, 812, 480, 30], "size": 14 },
+    "crateB": { "frame": [784, 812, 480, 30], "size": 14 }
+  }
+}
