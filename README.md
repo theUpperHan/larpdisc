@@ -4,6 +4,10 @@
 
 **Two trackpads. Zero turntables. Full commitment to the bit.**
 
+[![Manual: connect a trackpad, open your music and press Return, tap to play, two fingers to scratch, both hands together](docs/manual-en.png)](docs/manual-en.pdf)
+
+Print it: [English](docs/manual-en.pdf) · [中文](docs/manual-zh.pdf)
+
 ![Default](docs/default.png)
 
 The two pads on screen are the two pads on your desk. Touch one and the arm draws what your hand does. The line is thick while the record sounds and thin while you cut it. Scratch with both and the two lines run to the middle.
