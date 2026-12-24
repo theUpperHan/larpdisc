@@ -93,3 +93,7 @@ Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my h
 - The regular sounds are synthesised on launch, and the Mac does its own talking.
 
 `LarpDisc --selftest` checks the record physics. `LarpDisc --demo` scratches with ghost hands.
+
+## License
+
+The code and the themes are [MIT](LICENSE). Our music and voices are [CC BY-NC 4.0](LICENSE-SOUNDS.md), and the name and icon stay ours.
