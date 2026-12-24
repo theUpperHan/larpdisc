@@ -79,7 +79,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ![Christmas](docs/christmas.png)
 
-In December DJ LARP starts in its Christmas pack: snow, script lettering, two Jingle Bells remixes and four pads of shouting. **叮当 猛的** drops three times, on **2**, **3** and **4**. Press **N** and all of it is gone, sounds included.
+In December DJ LARP starts in its Christmas pack: snow, script lettering, two Jingle Bells remixes and four pads of shouting. **叮当铃铛** (jingle bells, as a phone would say it) runs three minutes and drops five times: rage, a wall of sub bass, four to the floor, Jersey club with the words 叮 and 当 singing the tune, then drum and bass. **2**, **3** and **4** jump to the first three. Press **N** and all of it is gone, sounds included.
 
 It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.djlarpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs are [CC0](workshop/CREDITS.md).
 

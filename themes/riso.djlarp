@@ -10,8 +10,7 @@
     "key": "#fbf9f4", "keyText": "#1a1f4b", "accent": "#00a5a0"
   },
   "fonts": {
-    "display": { "family": "Avenir Next Condensed", "weight": "heavy", "letters": "lower", "spacing": -0.04 },
-    "body": { "family": "Avenir Next Condensed", "weight": "bold", "letters": "lower", "spacing": 0 }
+    "display": { "family": "Avenir Next Condensed", "weight": "heavy", "letters": "lower", "spacing": -0.04 }
   },
   "stage": { "split": "fader", "angle": 12, "beats": false, "grain": 0.45, "halftone": 0.9 },
   "record": { "style": "vinyl", "ink": "record", "size": 1.0, "x": 0.7, "y": 0.7, "xB": 0.68, "yB": 0.7 },

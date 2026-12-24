@@ -10,8 +10,7 @@
     "key": "#a3b18a", "keyText": "#1d2a16", "accent": "#1d2a16"
   },
   "fonts": {
-    "display": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.06 },
-    "body": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.04 }
+    "display": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.06 }
   },
   "stage": { "split": "none", "beats": false },
   "record": { "style": "burst", "ink": "record", "size": 1.05, "x": 0.5, "y": 0.56 },

@@ -10,8 +10,7 @@
     "key": "#232528", "keyText": "#c6c9cd", "accent": "#d5d7da"
   },
   "fonts": {
-    "display": { "family": "system", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.01 },
-    "body": { "family": "system", "weight": "medium", "width": "standard", "letters": "asis", "spacing": 0 }
+    "display": { "family": "system", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.01 }
   },
   "stage": { "split": "none", "beats": false },
   "record": { "style": "disc", "ink": "record", "size": 0.86, "x": 0.19, "y": 0.5, "xB": 0.81, "yB": 0.5 },

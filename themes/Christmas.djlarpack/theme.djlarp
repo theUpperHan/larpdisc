@@ -11,8 +11,7 @@
     "key": "#0a2119", "keyText": "#fff3df", "accent": "#f0b429"
   },
   "fonts": {
-    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "letters": "title", "spacing": 0 },
-    "body": { "family": "Avenir Next", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "bold", "letters": "asis", "spacing": 0 }
+    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "letters": "title", "spacing": 0 }
   },
   "stage": { "beats": false, "snow": 1, "grain": 0.12 },
   "wordmark": { "text": "DJ LARP 圣诞特别版" },
@@ -29,11 +28,11 @@
   // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
   "records": [
     {
-      "name": "叮当 猛的", "file": "sounds/jingle-rage.m4a", "bpm": 80, "first": 0, "loud": true,
-      "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "再猛", "at": 48 }, { "name": "炸", "at": 78 }]
+      "name": "叮当铃铛", "file": "sounds/jingle-rage.m4a", "bpm": 80, "first": 0, "loud": true,
+      "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "大低音", "at": 48 }, { "name": "炸", "at": 78 }]
     },
     {
-      "name": "猛的 Kit", "loud": true,
+      "name": "疯狂鹿", "loud": true,
       "pads": [
         { "name": "猛的", "file": "sounds/meng.flac", "level": 0.98 },
         { "name": "走你", "file": "sounds/zouni.flac", "level": 0.56 },
@@ -42,7 +41,7 @@
       ]
     },
     {
-      "name": "哈哈哈哈 Kit",
+      "name": "笑嘻了",
       "pads": [
         { "name": "哈哈哈哈", "file": "sounds/haha-carol.flac" },
         { "name": "笑袋", "file": "sounds/laugh-bag.flac" },
@@ -51,7 +50,7 @@
       ]
     },
     {
-      "name": "Sleigh Kit",
+      "name": "圣诞老铁",
       "pads": [
         { "name": "Jingle", "file": "sounds/sleigh-bells.flac" },
         { "name": "Bells", "file": "sounds/chime.flac" },
@@ -59,7 +58,7 @@
         { "name": "Larpmas", "file": "sounds/merry-larpmas.flac" }
       ]
     },
-    { "name": "Jingle Bap", "file": "sounds/jingle-bap.m4a", "bpm": 104, "first": 0 }
+    { "name": "叮当铃铛 慢的", "file": "sounds/jingle-bap.m4a", "bpm": 104, "first": 0 }
   ],
-  "start": ["叮当 猛的", "猛的 Kit"]
+  "start": ["叮当铃铛", "疯狂鹿"]
 }

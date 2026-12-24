@@ -11,8 +11,7 @@
     "key": "#050505", "keyText": "#ffffff", "accent": "#3dff50"
   },
   "fonts": {
-    "display": { "family": "Helvetica Neue", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.055 },
-    "body": { "family": "Helvetica Neue", "weight": "medium", "letters": "asis", "spacing": -0.03 }
+    "display": { "family": "Helvetica Neue", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.055 }
   },
   "stage": { "split": "none", "beats": false },
   "record": { "style": "burst", "ink": "record", "size": 1.1, "x": 0.5, "y": 0.5 },
