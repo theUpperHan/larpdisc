@@ -8,6 +8,14 @@
 |---|---|
 | ![Blast](docs/blast.png) | ![33](docs/33.png) |
 
+| Studio | Kronberg | Riso |
+|---|---|---|
+| ![Studio](docs/studio.png) | ![Kronberg](docs/kronberg.png) | ![Riso](docs/riso.png) |
+
+| Acid | Pocket | Silent Night |
+|---|---|---|
+| ![Acid](docs/acid.png) | ![Pocket](docs/pocket.png) | ![Silent Night](docs/silent-night.png) |
+
 Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
 
 Got two external trackpads? DJ LARP uses those and leaves the built-in one alone.
@@ -62,6 +70,12 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 - **Cut mode** works the fader while your hand is on the record. STAB mutes the pull back, CHOP gates in sixteenths.
 - **Pads** land on the same part of the beat, so jumping around never trips the groove.
 - Wrong beat or BPM? Click the record's name in the bottom corner to shift or double it.
+
+## Christmas
+
+Two Jingle Bells remixes come with the app. **叮当 猛的** is the tune at 160, screamed by a broken synth over clipped 808s, with the Mac reading machine-translated carols. **Jingle Bap** is the calm one, at 104. In December the loud one is already on deck A. Hit **7** for 猛的.
+
+The song is from 1857 and out of copyright. The arrangements are made in code when the app starts: see [Jingle.swift](Sources/DJLarp/Jingle.swift). `DJLarp --export folder` writes them as FLAC.
 
 ## Themes
 

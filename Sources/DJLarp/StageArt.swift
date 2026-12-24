@@ -42,6 +42,7 @@ struct StageArt: View {
                     d.stroke(circle(p, 22 * scale), with: .color(theme.deck(i)), lineWidth: 5 * scale)
                 }
             }
+            if theme.n("stage.snow") > 0 { snow(c, s) }
             let grain = theme.n("stage.grain")
             if grain > 0 {
                 var g = c; g.blendMode = .overlay; g.opacity = grain
@@ -75,6 +76,20 @@ struct StageArt: View {
             y -= step * 0.866; row += 1
         }
         c.fill(dots, with: .color(theme.color("record").opacity(0.5 * theme.n("stage.halftone"))))
+    }
+
+    private func snow(_ c: GraphicsContext, _ s: CGSize) {
+        // Rides on the playing records, so it swirls when you scratch.
+        let push = decks.reduce(0) { $0 + $1.position }, t = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
+        var flakes = Path()
+        for i in 0..<Int(170 * theme.n("stage.snow")) {
+            let a = Double(i) * 0.61803398875, b = Double(i) * 0.7548776662, near = 0.35 + (Double(i) * 0.5698402910).truncatingRemainder(dividingBy: 1) * 0.65
+            var x = (a + sin(t * 0.4 + b * 9) * 0.012 + push * 0.02 * near).truncatingRemainder(dividingBy: 1); if x < 0 { x += 1 }
+            var y = (b + t * 0.05 * near + push * 0.10 * near).truncatingRemainder(dividingBy: 1); if y < 0 { y += 1 }
+            let r = CGFloat(near * near) * 4.6 * scale
+            flakes.addEllipse(in: CGRect(x: x * s.width - r, y: y * (s.height + 2 * r) - 2 * r, width: 2 * r, height: 2 * r))
+        }
+        c.fill(flakes, with: .color(.white.opacity(0.9)))
     }
 
     private func disc(_ c: GraphicsContext, _ i: Int, _ mid: CGPoint, _ r: CGFloat) {
@@ -164,6 +179,7 @@ struct StageArt: View {
 
     private func bpm(_ c: GraphicsContext, _ i: Int, _ box: CGRect, _ s: CGSize) {
         var corner = theme.w("bpm.corner"); guard corner != "none" else { return }
+        if corner == "inside" { corner = i == 0 ? "bottomRight" : "bottomLeft" }
         if corner == "outside" { corner = i == 0 ? "bottomLeft" : "bottomRight" }
         let d = decks[i], size = theme.n("bpm.size") * scale, pad = 16 * scale, right = corner.hasSuffix("Right"), bottom = corner.hasPrefix("bottom")
         let color = theme.w("stage.split") == "none" ? theme.deck(i) : theme.on(i)

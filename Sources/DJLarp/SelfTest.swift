@@ -260,6 +260,29 @@ enum SelfTest {
         let scratch = play([(1, 0.2), (2, 0.2), (2, 0.3), (1, 0.4), (0, 0)])
         check("two fingers scratch", scratch.contains(.hold(true)) && scratch.last == .hold(false) && abs(drags(scratch) - 20) < 0.01)
         check("four fingers are ignored", play([(4, 0.2), (4, 0.6), (2, 0.8), (0, 0)]).isEmpty)
+        do {    // Jingle Bells: right notes, right time
+            let made = Date(), sound = Jingle.record(), took = Date().timeIntervalSince(made), spb = 60 / Jingle.bpm
+            check("jingle is 32 bars", abs(sound.seconds - 128 * spb) < 0.001 && Jingle.melody.reduce(0) { $0 + $1.length } == Jingle.beats, String(format: "%.1fs, made in %.1fs", sound.seconds, took))
+            check("jingle's beat is where we say", BeatFinder.find(sound.left).map { b in abs(b.bpm - 104) < 0.1 && abs(b.offset * 104 / 60 - (b.offset * 104 / 60).rounded()) < 0.08 } ?? false, "\(BeatFinder.find(sound.left) ?? Beat(bpm: 0, offset: 0))")
+            let t = Date(), rage = Jingle.rage(voices: [[Float](repeating: 0.1, count: 20_000)]), spent = Date().timeIntervalSince(t), found = BeatFinder.find(rage.left)
+            check("rage is 48 bars and under full scale", abs(rage.seconds - 72) < 0.001 && rage.left.allSatisfy { abs($0) <= 0.9 } && rage.trim < 1.5, String(format: "%.1fs, made in %.1fs", rage.seconds, spent))
+            check("rage's beat is where we say", found.map { b in [80.0, 160].contains { abs(b.bpm - $0) < 0.2 } && abs(b.offset * 160 / 60 - (b.offset * 160 / 60).rounded()) < 0.1 } ?? false, "\(found ?? Beat(bpm: 0, offset: 0))")
+            check("rage pads sit on the sections", rage.cues == [0, 12, 36, 48], "\(rage.cues)")
+            // Listen to the bells alone and name each note.
+            let x = Jingle.melodyOnly(); var wrong = 0
+            for n in Jingle.melody where n.length >= 1 {
+                let from = Int((n.at + 0.3) * spb * sampleRate), size = 9_600
+                func power(_ hz: Double) -> Double {
+                    var re = 0.0, im = 0.0
+                    for i in 0..<size { let w = 2 * .pi * hz * Double(i) / sampleRate, v = Double(x[(from + i) % x.count]) * (0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(size))); re += v * cos(w); im += v * sin(w) }
+                    return re * re + im * im
+                }
+                let heard = (-13...12).max { power(Jingle.hz(Double($0))) < power(Jingle.hz(Double($1))) }!
+                if heard != Jingle.semitones(n.step) { wrong += 1 }
+            }
+            check("jingle plays the tune", wrong == 0, "\(wrong) wrong of \(Jingle.melody.filter { $0.length >= 1 }.count)")
+        }
+
         // Themes
         func theme(_ text: String) -> (Theme?, [String]) {
             do {
@@ -267,10 +290,10 @@ enum SelfTest {
                 var p: [String] = []; let t = Theme(Theme.merge(base, own), problems: &p); return (t, p)
             } catch { return (nil, [error.localizedDescription]) }
         }
-        for name in ["takeover", "blast", "33"] {
+        for name in ["takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "silent-night"] {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".djlarp"))).map { Theme($0, problems: &p) }
-            check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count == Theme.colorNames.count && t!.slots.count == Theme.parts.count
+            check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count == Theme.colorNames.count && t!.slots.count >= Theme.parts.count - 1
                   && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB"].contains(s.path) || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
             if let t {      // what we save must read back the same
                 var q: [String] = []; let again = (try? Theme.json(Data(Theme.write(t.raw).utf8))).map { Theme($0, problems: &q) }

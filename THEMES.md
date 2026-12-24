@@ -2,7 +2,7 @@
 
 A theme is one text file ending in `.djlarp`. It can change every colour, font, key, record and position on the screen. It's JSON, with comments and trailing commas allowed. Themes hold settings only: nothing in one can run, and opening a stranger's theme can't do anything but look ugly.
 
-The three themes that ship with the app are made with this same format. Open [`themes/`](themes) and copy one.
+The themes that ship with the app are made with this same format. Open [`themes/`](themes) and copy one.
 
 ## Start here
 
@@ -17,7 +17,7 @@ Save this as `Pink.djlarp` and double-click it, or drop it on the window:
 }
 ```
 
-Anything you leave out comes from `base`. That can be `Takeover` (the default), `Blast`, `33` or any theme you've installed.
+Anything you leave out comes from `base`. That can be `Takeover` (the default) or any other theme you have, by name.
 
 **The app updates as you save.** Installed themes live in `~/Library/Application Support/DJ LARP/Themes`. Open yours in any editor, save, and the screen changes within a second. Get something wrong and DJ LARP says what, suggests a fix and carries on.
 
@@ -57,7 +57,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default), 
 | `stage.split` | `fader`: the louder deck takes over the screen. `fixed`: half each. `none` |
 | `stage.angle` | 0 to 60 degrees |
 | `stage.beats` | Four columns that count the beat |
-| `stage.grain`, `stage.halftone` | 0 to 1 |
+| `stage.grain`, `stage.halftone`, `stage.snow` | 0 to 1. Snow rides on the records, so scratching stirs it. |
 | `record.style` | `disc`, `burst` (drawn from the sound), `cut` (sliced along the angle), `vinyl` |
 | `record.size` | 0.2 to 2.5 times the stage height |
 | `record.x`, `record.y` | Centre, as a share of the deck's half. `xB` and `yB` move deck B on its own. |
@@ -67,7 +67,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default), 
 | `title.color` | `on`, `deck` or any colour name |
 | `title.knockout` | Flips the colour where the title crosses the record |
 | `title.misprint` | 0 to 20: a second ink, badly lined up |
-| `bpm.size`, `bpm.corner` | `topLeft` `topRight` `bottomLeft` `bottomRight` `outside` `none` |
+| `bpm.size`, `bpm.corner` | `topLeft` `topRight` `bottomLeft` `bottomRight` `outside` `inside` `none` |
 | `closeup.bar`, `closeup.space` | Waveform bars |
 
 ## Keys

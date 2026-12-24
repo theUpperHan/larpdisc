@@ -203,7 +203,7 @@ final class HypeMan {
         let text = lines.removeFirst()
         parts = []
         let line = AVSpeechUtterance(string: text)
-        line.voice = AVSpeechSynthesisVoice(language: "en-US")
+        line.voice = AVSpeechSynthesisVoice(language: text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? "zh-CN" : "en-US")
         line.pitchMultiplier = 0.8
         var finished = false
         synth.write(line) { [weak self] buffer in

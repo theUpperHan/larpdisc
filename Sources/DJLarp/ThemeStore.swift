@@ -57,13 +57,13 @@ final class ThemeStore: ObservableObject {
     }
 
     func scan() {
-        let order = ["takeover", "blast", "33"]
+        let order = ["takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "silent-night"]
         entries = [(ThemeStore.builtInFolder, true), (ThemeStore.folder, false)].flatMap { dir, builtIn in
             ThemeStore.files(dir).map { url in
                 let stem = url.deletingPathExtension().lastPathComponent
                 let name = (try? Theme.json(Data(contentsOf: url)))?["name"] as? String ?? stem
                 return Entry(id: builtIn ? stem : "user/" + stem, name: name, url: url, builtIn: builtIn)
-            }.sorted { (order.firstIndex(of: $0.id) ?? 9) < (order.firstIndex(of: $1.id) ?? 9) }
+            }.sorted { (order.firstIndex(of: $0.id) ?? 99) < (order.firstIndex(of: $1.id) ?? 99) }
         }
     }
     var entry: Entry? { entries.first { $0.id == current } }
