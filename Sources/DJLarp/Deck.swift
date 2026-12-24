@@ -13,7 +13,7 @@ final class Deck {
         var sound: Sound?
         var pads: [Double?] = [nil, nil, nil, nil]
         var loop: Loop?
-        var slip = false, cut = Cut.off, filter = 0.0, eq = [0.0, 0.0, 0.0], muted = false, echo = false
+        var slip = false, cut = Cut.off, filter = 0.0, eq = [0.0, 0.0, 0.0], muted = false, echo = false, keyLock = true
     }
     struct Loop: Equatable { var start: Double, length: Double }
 
@@ -30,6 +30,7 @@ final class Deck {
     private var lastL: Float = 0, lastR: Float = 0, clickL: Float = 0, clickR: Float = 0, jumped = false
     private var direction = 0, reversals = 0, eqNow = [0.0, 0.0, 0.0]
     private var low = Biquad(), mid = Biquad(), high = Biquad(), filter = SweepFilter(), echo = Echo()
+    private var key = KeyLock(), locking = false, lockMix: Float = 0
     private var bufL = [Float](repeating: 0, count: 4096), bufR = [Float](repeating: 0, count: 4096)
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -94,6 +95,7 @@ final class Deck {
         }
     }
     func setSlip(_ on: Bool) { locked { state.slip = on } }
+    func setKeyLock(_ on: Bool) { locked { state.keyLock = on } }
     func setCut(_ c: Cut) { locked { state.cut = c } }
     func setMuted(_ on: Bool) { locked { state.muted = on } }
     func setLevel(_ v: Float) { locked { level = v } }
@@ -199,7 +201,20 @@ final class Deck {
             let f = Float(position - base)
             var k = Int(base) % n; if k < 0 { k += n }
             let a = k == 0 ? n - 1 : k - 1, c = k + 1 == n ? 0 : k + 1, d = c + 1 == n ? 0 : c + 1
-            let x = gain * cubic(l[a], l[k], l[c], l[d], f), y = gain * cubic(r[a], r[k], r[c], r[d], f)
+            var x = cubic(l[a], l[k], l[c], l[d], f), y = cubic(r[a], r[k], r[c], r[d], f)
+            // Key lock takes over once the record is up to speed. A hand or a stop is pure vinyl again.
+            if locking {
+                if now.held || !now.playing || !now.keyLock { locking = false }
+            } else if now.keyLock, now.playing, !now.held, abs(velocity - motor) < motor * 0.015 {
+                locking = true; if lockMix < 0.01 { key.start(at: position) }
+            }
+            if jumped { key.start(at: position) }
+            lockMix += ((locking ? 1 : 0) - lockMix) * 0.008
+            if lockMix > 0.0005 {
+                let (kx, ky) = key.next(position, l, r)
+                x += (kx - x) * lockMix; y += (ky - y) * lockMix
+            }
+            x *= gain; y *= gain
             if jumped { clickL = lastL - x; clickR = lastR - y; jumped = false }   // glide over the seam
             lastL = x + clickL; lastR = y + clickR
             clickL *= 0.985; clickR *= 0.985

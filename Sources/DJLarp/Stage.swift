@@ -205,6 +205,8 @@ struct DeckView: View {
                     Key(title: "LOOP \(beats(booth.loopBeats[index]))", hint: hint("D", "K"), on: view.loop != nil, color: color, size: 16) { booth.toggleLoop(index) }
                     Key(title: "+", size: 16) { booth.resizeLoop(index, by: 2) }.frame(width: 22)
                 }.frame(minWidth: 122)
+                Key(title: "KEY", hint: hint("G", "H"), on: view.keyLock, color: color, size: 16) { deck.setKeyLock(!view.keyLock) }
+                    .help("Key lock: tempo changes, pitch doesn't")
                 Key(title: "SLIP", hint: hint("T", "Y"), on: view.slip, color: color, size: 16) { deck.setSlip(!view.slip) }
                 Key(title: view.cut == .off ? "CUT" : view.cut.name, hint: hint("X", "."), on: view.cut != .off, color: color, size: 16) { booth.nextCut(index) }
                 KeyFace(title: "ECHO", hint: hint("C", "M"), on: view.echo, color: color, size: 16)

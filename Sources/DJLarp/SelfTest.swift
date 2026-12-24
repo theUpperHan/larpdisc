@@ -126,9 +126,52 @@ enum SelfTest {
             }
             check("jumps don't click", step < 0.06, "\(step)")
         }
+        // Key lock
+        let kits0 = Sounds.beat()
+        func capture(_ sound: Sound, tempo: Double, lock: Bool, seconds: Double) -> [Float] {
+            let d = Deck(), m = Master(); d.load(sound); d.jump(to: 0); d.setKeyLock(lock); d.setTempo(tempo); d.setPlaying(true)
+            var out: [Float] = []
+            for _ in 0..<Int((seconds + 1) * sampleRate / 128) { m.render([d], 128, &l, &r); out += l }
+            return Array(out.dropFirst(48_000))
+        }
+        func pitch(_ x: [Float]) -> Double {    // upward zero crossings, first to last
+            var first = 0.0, last = 0.0, n = -1.0
+            for i in 1..<x.count where x[i - 1] < 0 && x[i] >= 0 {
+                last = Double(i) - Double(x[i] / (x[i] - x[i - 1])); if n < 0 { first = last }; n += 1
+            }
+            return n / (last - first) * sampleRate
+        }
+        func evenness(_ x: [Float]) -> Float {  // quietest 25 ms against the loudest
+            let v = stride(from: 0, to: x.count - 1200, by: 1200).map { i in x[i..<i + 1200].reduce(0) { $0 + $1 * $1 } }
+            return (v.min()! / v.max()!).squareRoot()
+        }
+        for tempo in [0.72, 0.94, 1.08, 1.4] {
+            let locked = capture(tone, tempo: tempo, lock: true, seconds: 3), free = capture(tone, tempo: tempo, lock: false, seconds: 3)
+            check("key lock at \(tempo)x holds the pitch", abs(pitch(locked) - 440) < 1.5 && abs(pitch(free) - 440 * tempo) < 1 && evenness(locked) > 0.9,
+                  String(format: "%.1f Hz locked, %.1f Hz free, evenness %.2f", pitch(locked), pitch(free), evenness(locked)))
+        }
+        let chord = Sound(name: "C", left: (0..<96_000).map { i in
+            Float([55.0, 220, 277, 330, 1_000].reduce(0) { $0 + sin(2 * .pi * $1 * Double(i) / 48_000) } * 0.1) }, beat: Beat(bpm: 120, offset: 0))
+        check("key lock keeps a bassy chord steady", evenness(capture(chord, tempo: 1.25, lock: true, seconds: 3)) > 0.6 * evenness(capture(chord, tempo: 1, lock: false, seconds: 3)))
+        do {    // at normal speed it must be invisible
+            let on = capture(kits0, tempo: 1, lock: true, seconds: 4), off = capture(kits0, tempo: 1, lock: false, seconds: 4)
+            let worst = zip(on, off).map { abs($0 - $1) }.max()!
+            check("key lock is silent at 1x", worst < 0.01, "\(worst)")
+        }
+        for tempo in [0.8, 1.25] {    // drum hits: right count, right time, not doubled
+            var x = [Float](repeating: 0, count: 96_000)
+            for k in 0..<4 { for i in 0..<2_000 { x[k * 24_000 + i] = Float(sin(2 * .pi * 180 * Double(i) / 48_000) * exp(-Double(i) / 350)) } }
+            let out = capture(Sound(name: "K", left: x, beat: Beat(bpm: 120, offset: 0)), tempo: tempo, lock: true, seconds: 6)
+            var hits: [Int] = [], quiet = 10_000
+            for (i, v) in out.enumerated() { if abs(v) > 0.12 { if quiet > 2_400 { hits.append(i) }; quiet = 0 } else { quiet += 1 } }
+            let gap = 24_000 / tempo, gaps = zip(hits.dropFirst(), hits).map { Double($0 - $1) }
+            let worst = gaps.map { abs($0 - gap) }.max() ?? 1e9
+            check("key lock keeps drums tight at \(tempo)x", abs(Double(hits.count) - 6 * 2 * tempo) <= 1.01 && worst < 0.02 * sampleRate,
+                  String(format: "%d hits, worst %.1f ms off", hits.count, worst / 48))
+        }
         do {    // speed: two busy decks
             let a = Deck(), b = Deck()
-            for d in [a, b] { d.load(Sounds.beat()); d.setPlaying(true); d.setEQ(0, -6); d.setEQ(1, 3); d.setEQ(2, -3); d.setFilter(0.3); d.setEcho(true) }
+            for d in [a, b] { d.load(Sounds.beat()); d.setPlaying(true); d.setEQ(0, -6); d.setEQ(1, 3); d.setEQ(2, -3); d.setFilter(0.3); d.setEcho(true); d.setTempo(1.3) }
             let t = Date(); for _ in 0..<3750 { master.render([a, b], 128, &l, &r) }
             let load = Date().timeIntervalSince(t) / 10 * 100
             check("audio is cheap", load < 15, String(format: "%.1f%% of one core", load))
