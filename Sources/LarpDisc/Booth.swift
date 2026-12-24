@@ -432,31 +432,32 @@ final class Booth: ObservableObject {
                 try? file.write(from: b)
             }
         }
-        for d in decks { d.setSlip(true) }
-        follower = 1; set.ready(self, beat)
-        let t0 = ProcessInfo.processInfo.systemUptime + 0.6, spb = 60 / set.bpm; var last = [0.0, 0.0], active: [Int?] = [nil, nil], next = 0, over = false
-        demoTimer = Timer.scheduledTimer(withTimeInterval: 0.004, repeats: true) { [weak self] timer in
-            guard let self, !over else { return }
+        let run = FilmRun(set, self), t0 = ProcessInfo.processInfo.systemUptime + 0.6, spb = 60 / set.bpm; var over = false
+        run.show = { [weak self] d, f in self?.touchLock.withLock { self?.shown[d] = f } }
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 0.002, repeats: true) { timer in
+            guard !over else { return }
             let b = (ProcessInfo.processInfo.systemUptime - t0) / spb
-            while next < set.cues.count, set.cues[next].at <= b { set.cues[next].act(self); next += 1 }
-            set.mix(self, b)
-            for d in 0...1 {
-                let k = set.moves.firstIndex { $0.deck == d && b >= $0.from && b < $0.to }
-                if active[d] != k {
-                    active[d] = k; last[d] = 0
-                    if let k, let pad = set.moves[k].pad { self.pad(d, pad) }
-                    self.decks[d].setCut(k.map { set.moves[$0].cut } ?? .off); self.decks[d].hold(k != nil)
-                    if k == nil { self.touchLock.withLock { self.shown[d] = [] } }
-                }
-                guard let k else { continue }
-                let m = set.moves[k], now = m.place(b - m.from)
-                self.decks[d].move(seconds: now - last[d]); last[d] = now
-                let wave = min(0.34, max(-0.34, now)), x = Float((d == 0 ? 0.42 : 0.50) + wave * 0.7), y = Float(0.40 + wave + 0.02 * sin((b - m.from) * 2.3))
-                self.touchLock.withLock { self.shown[d] = [Finger(id: 1, x: x, y: y), Finger(id: 2, x: x + 0.12, y: y + 0.09)] }
-            }
+            if b >= -0.5 { run.step(b) }
             guard b >= set.beats else { return }
             over = true; timer.invalidate(); source.removeTap(onBus: 0); queue.async { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: done) }
         }
+    }
+    /// The same set without a window or a clock, as fast as it renders. `only` leaves one deck in the mix, everything else being equal.
+    func filmSound(_ set: FilmSet, only: Int? = nil) -> (l: [Float], r: [Float]) {
+        let run = FilmRun(set, self), master = Master(), block = 96, spb = 60 / set.bpm, total = Int(set.beats * spb * sampleRate) / block
+        var l = [Float](repeating: 0, count: total * block), r = l, silent = [Float](repeating: 0, count: block), quiet = silent
+        for i in 0..<total {
+            run.step(Double(i * block) / sampleRate / spb)
+            if i % 16 == 0 { keepInSync(); keepTime() }
+            l.withUnsafeMutableBufferPointer { l in r.withUnsafeMutableBufferPointer { r in
+                if let only {
+                    for d in decks { d.makeRoom = decks.contains { $0 !== d && $0.talking } && !d.talking }
+                    decks[only].render(block, l.baseAddress! + i * block, r.baseAddress! + i * block)
+                    silent.withUnsafeMutableBufferPointer { a in quiet.withUnsafeMutableBufferPointer { b in decks[1 - only].render(block, a.baseAddress!, b.baseAddress!) } }
+                } else { master.render(decks, block, l.baseAddress! + i * block, r.baseAddress! + i * block) }
+            } }
+        }
+        return (l, r)
     }
 
     /// Ghost hands, for checking the app without touching anything.

@@ -6,6 +6,7 @@ import SwiftUI
 struct Main {
     static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--make-christmas"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
+        if let i = CommandLine.arguments.firstIndex(of: "--film-sound"), i + 2 < CommandLine.arguments.count { Export.film(to: CommandLine.arguments[i + 1], CommandLine.arguments[i + 2], with: CommandLine.arguments.last!) }
         if let i = CommandLine.arguments.firstIndex(of: "--beat"), i + 1 < CommandLine.arguments.count { print((try? Sounds.load(URL(fileURLWithPath: CommandLine.arguments[i + 1])))?.beat.map { "\($0.bpm) \($0.offset)" } ?? "none"); exit(0) }
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run() ? 0 : 1) }
         LarpDiscApp.main()
@@ -116,6 +117,24 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
 /// `--make-christmas folder`: builds the sound files for themes/Christmas.larpdiscpack. Run from the repo. The app itself never does this.
 enum Export {
+    /// `--film-sound folder jingle` or `--film-sound folder carol song.flac`: the mix, and each deck on its own.
+    static func film(to folder: String, _ name: String, with song: String) -> Never {
+        let jingle = name == "jingle", pack = URL(fileURLWithPath: jingle ? "themes/Christmas.larpdiscpack" : "packs/Carol.larpdiscpack")
+        guard let raw = try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc"))) else { exit(1) }
+        let own = Pack.records(raw, in: pack).sounds, other = jingle ? own[1] : try! Sounds.load(URL(fileURLWithPath: song))
+        for only in [nil, 0, 1] as [Int?] {
+            let booth = Booth(); booth.put(own[0], on: 0); booth.put(other, on: 1)
+            let (l, r) = booth.filmSound(jingle ? .jingle() : .carol(), only: only)
+            write(l, r, to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(only.map { ["a", "b"][$0] } ?? "mix").wav"))
+        }
+        exit(0)
+    }
+    private static func write(_ l: [Float], _ r: [Float], to url: URL) {
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!, buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(l.count))!
+        buffer.frameLength = buffer.frameCapacity
+        for (c, side) in [l, r].enumerated() { side.withUnsafeBufferPointer { buffer.floatChannelData![c].update(from: $0.baseAddress!, count: side.count) } }
+        try? AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16]).write(from: buffer)
+    }
     static func run(to folder: String) -> Never {
         let hype = HypeMan(), out = URL(fileURLWithPath: folder)
         func save(_ s: Sound?, _ name: String, stereo: Bool = false) {
