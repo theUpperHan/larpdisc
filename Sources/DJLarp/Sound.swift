@@ -17,6 +17,7 @@ final class Sound {
     var seconds: Double { Double(left.count) / sampleRate }
     /// Short records without a beat play once and stop, like a sampler pad.
     let oneShot: Bool
+    var parts: [Sound] = [], levels: [Float] = []      // what a kit was made from, so one pad can be swapped
 
     init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil, loud hot: Bool = false, hits given: [(start: Double, end: Double)]? = nil) {
         self.padNames = padNames
@@ -60,7 +61,7 @@ final class Sound {
             let phrase = beats >= 128 ? 32 : beats >= 64 ? 16 : beats >= 16 ? 4 : 1
             cues = (0..<4).map { beat.offset + Double($0 * beats / 4 / phrase * phrase) * 60 / beat.bpm }
         } else {
-            cues = hits.isEmpty ? [0] : hits.prefix(4).map(\.start)
+            cues = self.hits.isEmpty ? [0] : hits.prefix(4).map(\.start)
         }
     }
 

@@ -5,7 +5,7 @@
   // One colour, one battery, under the covers.
   "colors": {
     "background": "#a3b18a", "text": "#1d2a16", "line": "#1d2a16",
-    "a": "#1d2a16", "b": "#1d2a16", "onA": "#a3b18a", "onB": "#a3b18a",
+    "a": "#1d2a16", "b": "#1d2a16", "litA": "a", "litB": "b", "onA": "#a3b18a", "onB": "#a3b18a",
     "record": "#1d2a16", "needle": "#a3b18a",
     "key": "#a3b18a", "keyText": "#1d2a16", "accent": "#1d2a16"
   },
@@ -14,7 +14,7 @@
     "body": { "family": "Menlo", "weight": "bold", "letters": "upper", "spacing": -0.04 }
   },
   "stage": { "split": "none", "beats": false },
-  "record": { "style": "burst", "size": 1.05, "x": 0.5, "y": 0.56 },
+  "record": { "style": "burst", "ink": "record", "size": 1.05, "x": 0.5, "y": 0.56 },
   "title": { "size": 44, "lines": 2, "align": "center", "x": 0.5, "y": 0.56, "color": "text", "knockout": false },
   "bpm": { "size": 44, "corner": "outside" },
   "keys": { "style": "outline", "align": "left", "gap": 6, "scale": 0.62 },

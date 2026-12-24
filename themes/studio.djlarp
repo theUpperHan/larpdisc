@@ -5,7 +5,7 @@
   // For work. Waveforms first, everything else quiet.
   "colors": {
     "background": "#17181a", "text": "#d5d7da", "line": "#303236",
-    "a": "#7fb2e5", "b": "#e0a46a", "onA": "#101113", "onB": "#101113",
+    "a": "#7fb2e5", "b": "#e0a46a", "litA": "a", "litB": "b", "onA": "#101113", "onB": "#101113",
     "record": "#0c0d0e", "needle": "#d5d7da",
     "key": "#232528", "keyText": "#c6c9cd", "accent": "#d5d7da"
   },
@@ -14,7 +14,7 @@
     "body": { "family": "system", "weight": "medium", "width": "standard", "letters": "asis", "spacing": 0 }
   },
   "stage": { "split": "none", "beats": false },
-  "record": { "style": "disc", "size": 0.86, "x": 0.19, "y": 0.5, "xB": 0.81, "yB": 0.5 },
+  "record": { "style": "disc", "ink": "record", "size": 0.86, "x": 0.19, "y": 0.5, "xB": 0.81, "yB": 0.5 },
   "title": { "size": 32, "lines": 1, "align": "left", "x": 0.39, "y": 0.06, "xB": 0.025, "yB": 0.06, "color": "text", "knockout": false },
   "bpm": { "size": 46, "corner": "inside" },
   "keys": { "style": "block", "align": "left", "radius": 3, "gap": 4, "scale": 0.68 },

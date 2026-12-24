@@ -1,0 +1,65 @@
+{
+  "djlarp": 1,
+  "name": "圣诞特别版",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // Special edition. The look and the sounds travel together in this folder.
+  "colors": {
+    "background": "#0a2119", "text": "#fff3df", "line": "#1e4435",
+    "a": "#c4121f", "b": "#0f5a3f", "onA": "#ffd98a", "onB": "#ffd98a", "litA": "#ee3a3f", "litB": "#3fae7f",
+    "record": "#fff3df", "needle": "#e9a520",
+    "key": "#0a2119", "keyText": "#fff3df", "accent": "#f0b429"
+  },
+  "fonts": {
+    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "letters": "title", "spacing": 0 },
+    "body": { "family": "Avenir Next", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "bold", "letters": "asis", "spacing": 0 }
+  },
+  "stage": { "beats": false, "snow": 1, "grain": 0.12 },
+  "wordmark": { "text": "DJ LARP 圣诞特别版" },
+  "record": { "style": "disc", "ink": "record" },
+  "title": { "size": 196, "x": 0.045, "y": 0.03, "color": "on", "knockout": true, "misprint": 0, "snow": 9, "flourish": true },
+  "bpm": { "size": 54 },
+  "keys": { "style": "cell", "scale": 1.05, "labels": { "slip": "Sleigh" } },
+  "closeup": { "bar": 5, "space": 4 },
+  "layout": {
+    "wordmark": { "frame": [84, 6, 330, 40], "size": 25, "color": "accent" },
+    "hint": { "frame": [430, 8, 390, 36], "size": 14 }
+  },
+
+  // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
+  "records": [
+    {
+      "name": "叮当 猛的", "file": "sounds/jingle-rage.m4a", "bpm": 80, "first": 0, "loud": true,
+      "pads": [{ "name": "叮当", "at": 0 }, { "name": "猛的", "at": 12 }, { "name": "再猛", "at": 48 }, { "name": "炸", "at": 78 }]
+    },
+    {
+      "name": "猛的 Kit", "loud": true,
+      "pads": [
+        { "name": "猛的", "file": "sounds/meng.flac", "level": 0.98 },
+        { "name": "走你", "file": "sounds/zouni.flac", "level": 0.56 },
+        { "name": "所有的道路", "file": "sounds/all-the-way.flac", "level": 0.56 },
+        { "name": "哈哈哈哈", "file": "sounds/haha-carol.flac", "level": 0.42 }
+      ]
+    },
+    {
+      "name": "哈哈哈哈 Kit",
+      "pads": [
+        { "name": "哈哈哈哈", "file": "sounds/haha-carol.flac" },
+        { "name": "笑袋", "file": "sounds/laugh-bag.flac" },
+        { "name": "小丑", "file": "sounds/clown.flac" },
+        { "name": "1897", "file": "sounds/laugh-1897.flac" }
+      ]
+    },
+    {
+      "name": "Sleigh Kit",
+      "pads": [
+        { "name": "Jingle", "file": "sounds/sleigh-bells.flac" },
+        { "name": "Bells", "file": "sounds/chime.flac" },
+        { "name": "Ho ho", "file": "sounds/ho-ho-ho.flac" },
+        { "name": "Larpmas", "file": "sounds/merry-larpmas.flac" }
+      ]
+    },
+    { "name": "Jingle Bap", "file": "sounds/jingle-bap.m4a", "bpm": 104, "first": 0 }
+  ],
+  "start": ["叮当 猛的", "猛的 Kit"]
+}

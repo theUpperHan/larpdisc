@@ -5,7 +5,7 @@ import SwiftUI
 @main
 struct Main {
     static func main() {
-        if let i = CommandLine.arguments.firstIndex(of: "--export"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
+        if let i = CommandLine.arguments.firstIndex(of: "--make-christmas"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run() ? 0 : 1) }
         DJLarpApp.main()
     }
@@ -55,6 +55,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular); NSApp.activate()
         booth.start()
         booth.onNextTheme = { [themes] in themes.next() }
+        themes.onPack = { [booth] in booth.use(pack: $0, $1) }
         let args = CommandLine.arguments
         // `open "build/DJ LARP.app" --args a.flac b.flac` starts with those on decks A and B.
         for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") }).prefix(2).enumerated() {
@@ -94,28 +95,30 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { booth.setLive(false) }
 }
 
-/// `--export folder`: writes the Christmas records as FLAC files.
+/// `--make-christmas folder`: builds the sound files for themes/Christmas.djlarpack. Run from the repo. The app itself never does this.
 enum Export {
     static func run(to folder: String) -> Never {
-        let hype = HypeMan()
-        func save(_ s: Sound, _ name: String) {
-            let url = URL(fileURLWithPath: folder).appendingPathComponent(name + ".flac")
+        let hype = HypeMan(), out = URL(fileURLWithPath: folder)
+        func save(_ s: Sound?, _ name: String, stereo: Bool = false) {
+            guard let s else { print("skipped", name); return }
+            let song = stereo, url = out.appendingPathComponent(name + (song ? ".wav" : ".flac")), channels = stereo ? 2 : 1
             do {
-                let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
-                let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kAudioFormatFLAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 24])
+                let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: AVAudioChannelCount(channels))!
+                let file = try AVAudioFile(forWriting: url, settings: [AVFormatIDKey: song ? kAudioFormatLinearPCM : kAudioFormatFLAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 16])
                 let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(s.left.count))!
                 buffer.frameLength = buffer.frameCapacity
-                for (c, side) in [s.left, s.right].enumerated() { side.withUnsafeBufferPointer { buffer.floatChannelData![c].update(from: $0.baseAddress!, count: side.count) } }
+                for (c, side) in [s.left, s.right].prefix(channels).enumerated() { side.withUnsafeBufferPointer { buffer.floatChannelData![c].update(from: $0.baseAddress!, count: side.count) } }
                 try file.write(from: buffer)
-                print("wrote", url.path)
+                print("wrote", url.lastPathComponent, String(format: "%.1fs", s.seconds))
             } catch { print("failed", url.path, error.localizedDescription) }
         }
-        hype.say(Jingle.shouts) { said in
-            print("voices:", said.map { $0.map { "\($0.name) \(String(format: "%.1fs", $0.seconds))" } ?? "missing" })
-            save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage")
-            save(Jingle.record(), "jingle-bap")
-            save(Moxing.meng(said), "meng-kit")
-            if let k = Moxing.kit() { save(k, "moxing-kit") }
+        hype.say(Jingle.shouts + [("Ho! Ho! Ho!", ""), ("Merry Larpmas!", "")]) { said in
+            let n = Jingle.shouts.count
+            save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage", stereo: true)
+            save(Jingle.record(), "jingle-bap", stereo: true)
+            save(Moxing.subwoofer("猛的", said[7]?.left), "meng"); save(said[6], "zouni"); save(said[8], "all-the-way")
+            save(Moxing.carol(), "haha-carol"); save(Moxing.bag(), "laugh-bag"); save(Moxing.clownRun(), "clown"); save(Moxing.ancestor(), "laugh-1897")
+            save(Jingle.sleighBells(), "sleigh-bells"); save(Jingle.chime(), "chime"); save(said[n], "ho-ho-ho"); save(said[n + 1], "merry-larpmas")
             exit(0)
         }
         RunLoop.main.run(); exit(1)

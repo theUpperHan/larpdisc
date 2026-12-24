@@ -5,7 +5,7 @@
   // Warehouse, 1989. Bring earplugs.
   "colors": {
     "background": "#000000", "text": "#ffe600", "line": "#ffe600",
-    "a": "#ffe600", "b": "#ffffff", "onA": "#000000", "onB": "#000000",
+    "a": "#ffe600", "b": "#ffffff", "litA": "a", "litB": "b", "onA": "#000000", "onB": "#000000",
     "record": "#000000", "needle": "#ff2bd6",
     "key": "#000000", "keyText": "#ffe600", "accent": "#ff2bd6"
   },
@@ -14,7 +14,7 @@
     "body": { "family": "system", "weight": "heavy", "width": "expanded", "letters": "upper", "spacing": -0.03 }
   },
   "stage": { "split": "fader", "angle": 40, "beats": false },
-  "record": { "style": "disc", "size": 1.0, "x": 0.5, "y": 0.54, "xB": 0.68, "yB": 0.44 },
+  "record": { "style": "disc", "ink": "record", "size": 1.0, "x": 0.5, "y": 0.54, "xB": 0.68, "yB": 0.44 },
   "title": { "size": 150, "lines": 2, "angle": -9, "align": "center", "x": 0.5, "y": 0.5, "xB": 0.52, "yB": 0.5, "color": "on", "knockout": true },
   "bpm": { "size": 44, "corner": "outside" },
   "keys": { "style": "cell", "scale": 0.62 },

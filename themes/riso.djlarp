@@ -5,7 +5,7 @@
   // Two loud inks on a copier that needs a service.
   "colors": {
     "background": "#fbf9f4", "text": "#1a1f4b", "line": "#1a1f4b",
-    "a": "#ff4a9b", "b": "#ffd21f", "onA": "#1a1f4b", "onB": "#1a1f4b",
+    "a": "#ff4a9b", "b": "#ffd21f", "litA": "a", "litB": "b", "onA": "#1a1f4b", "onB": "#1a1f4b",
     "record": "#1a1f4b", "needle": "#fbf9f4",
     "key": "#fbf9f4", "keyText": "#1a1f4b", "accent": "#00a5a0"
   },
@@ -14,7 +14,7 @@
     "body": { "family": "Avenir Next Condensed", "weight": "bold", "letters": "lower", "spacing": 0 }
   },
   "stage": { "split": "fader", "angle": 12, "beats": false, "grain": 0.45, "halftone": 0.9 },
-  "record": { "style": "vinyl", "size": 1.0, "x": 0.7, "y": 0.7, "xB": 0.68, "yB": 0.7 },
+  "record": { "style": "vinyl", "ink": "record", "size": 1.0, "x": 0.7, "y": 0.7, "xB": 0.68, "yB": 0.7 },
   "title": { "size": 190, "lines": 2, "align": "left", "x": 0.03, "y": 0.0, "xB": 0.12, "yB": 0.0, "color": "on", "knockout": true, "misprint": 7 },
   "bpm": { "size": 50, "corner": "bottomLeft" },
   "keys": { "style": "outline", "align": "left", "gap": 5, "scale": 1.0 },

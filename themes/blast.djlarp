@@ -6,7 +6,7 @@
   // The music blows the record apart. Every spike is the track itself.
   "colors": {
     "background": "#050505", "text": "#ffffff", "line": "#050505",
-    "a": "#3dff50", "b": "#3dff50", "onA": "#050505", "onB": "#050505",
+    "a": "#3dff50", "b": "#3dff50", "litA": "a", "litB": "b", "onA": "#050505", "onB": "#050505",
     "record": "#ffffff", "needle": "#3dff50",
     "key": "#050505", "keyText": "#ffffff", "accent": "#3dff50"
   },
@@ -15,7 +15,7 @@
     "body": { "family": "Helvetica Neue", "weight": "medium", "letters": "asis", "spacing": -0.03 }
   },
   "stage": { "split": "none", "beats": false },
-  "record": { "style": "burst", "size": 1.1, "x": 0.5, "y": 0.5 },
+  "record": { "style": "burst", "ink": "record", "size": 1.1, "x": 0.5, "y": 0.5 },
   "title": { "size": 116, "lines": 2, "align": "center", "x": 0.5, "y": 0.5, "color": "deck", "knockout": false },
   "bpm": { "size": 48, "corner": "outside" },
   "keys": { "style": "text", "flow": "columns", "scale": 1.05 },

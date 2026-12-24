@@ -1,11 +1,10 @@
 import Foundation
 
-/// Laughs you can't get out of your head. Recordings are CC0, see sounds/CREDITS.md.
+/// Laughs you can't get out of your head. Recordings are CC0, see workshop/CREDITS.md.
 enum Moxing {
     private static func file(_ name: String) -> [Float] {
-        let bundled = Bundle.main.resourceURL?.appendingPathComponent("Sounds/\(name).flac")
-        let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("sounds/\(name).flac")
-        for u in [bundled, local].compactMap({ $0 }) { if let s = try? Sounds.load(u) { return s.left } }
+        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("workshop/\(name).flac")
+        if let s = try? Sounds.load(url, search: false) { return s.left }
         return []
     }
     static let box = file("laugh-box"), small = file("laugh-box-small"), clown = file("laugh-clown"), old = file("laugh-1897")
@@ -68,18 +67,6 @@ enum Moxing {
     }
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
-
-    static func kit() -> Sound? {
-        let parts = [carol(), bag(), clownRun(), ancestor()].compactMap { $0 }
-        return parts.isEmpty ? nil : Sounds.kit("哈哈哈哈 KIT", parts)
-    }
-
-    /// The shouting kit, from the Mac's voices. The voices themselves are left exactly as they came.
-    static func meng(_ said: [Sound?]) -> Sound {
-        func line(_ n: Int, _ name: String) -> Sound? { said[n].map { Sound(name: name, left: $0.left) } }
-        return Sounds.kit("猛的 KIT", [subwoofer("猛的", said[7]?.left), line(6, "走你"), line(8, "所有的道路"), carol()].compactMap { $0 },
-                          levels: [0.98, 0.56, 0.56, 0.42], loud: true)
-    }
 
     /// The same voice, untouched, with a bass drop underneath.
     static func subwoofer(_ name: String, _ voice: [Float]?) -> Sound? {
