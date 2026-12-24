@@ -117,7 +117,7 @@ enum Export {
             save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage", stereo: true)
             save(Jingle.record(), "jingle-bap", stereo: true)
             func pad(_ x: [Float]?, _ name: String, _ loudness: Double = -10) { save(x.flatMap { $0.isEmpty ? nil : Sound(name: name, left: Moxing.louder($0, to: loudness), hits: []) }, name) }
-            pad(Moxing.deer(said[15]?.left), "deer", -12); pad(said[6]?.left, "zouni"); pad(Moxing.road.isEmpty ? said[8]?.left : Moxing.road, "all-the-way", -12)
+            pad(Moxing.deer(said[15]?.left), "deer", -10); pad(said[6]?.left, "zouni"); pad(Moxing.lulu(), "lulu", -10)
             pad(Moxing.carol(notes: 6)?.left, "haha-short"); pad(Moxing.carol()?.left, "haha-carol"); pad(Moxing.bag()?.left, "laugh-bag"); pad(Moxing.clownRun()?.left, "clown"); pad(Moxing.ancestor()?.left, "laugh-1897")
             pad(Jingle.sleighBells().left, "sleigh-bells", -12); pad(Jingle.chime().left, "chime", -12); pad(Moxing.tag(), "tag"); pad(said[n]?.left, "ho-ho-ho"); pad(said[n + 1]?.left, "merry-larpmas")
             exit(0)

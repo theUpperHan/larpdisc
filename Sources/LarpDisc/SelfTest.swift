@@ -360,9 +360,12 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                     return out
                 }
             }
-            let mouth = Moxing.deerVoice(Sounds.ahh().left), shaped = shape(mouth), heard = shape(Array(roar.prefix(mouth.count)))
+            // It stumbles for three sixteenths first; the word itself starts after that.
+            let own = Moxing.deerVoice(Sounds.ahh().left), long = own.count > 28_800, skip = long ? Int(3 * Moxing.sixteenth * sampleRate) : 0
+            let mouth = Array(own.prefix(long ? 17_000 : own.count)), shaped = shape(mouth), heard = shape(Array(roar.dropFirst(skip).prefix(mouth.count)))
             let n = Double(min(shaped.count, heard.count)), ma = shaped.reduce(0, +) / n, mb = heard.reduce(0, +) / n
             var ab = 0.0, aa = 0.0, bb = 0.0; for (p, q) in zip(shaped, heard) { ab += (p - ma) * (q - mb); aa += (p - ma) * (p - ma); bb += (q - mb) * (q - mb) }
+            let roll = Moxing.lulu(); check("噜噜噜 is short and safe", roll.count > 40_000 && roll.count < 90_000 && roll.allSatisfy { $0.isFinite && abs($0) <= 1 })
             check("the deer can be understood", ab / (aa * bb).squareRoot() > 0.9 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 }, String(format: "%.2f like the plain voice", ab / (aa * bb).squareRoot()))
             let mark = Moxing.tag(), low = Moxing.tag(pitch: 0.88, from: 1.93)
             check("the tag is short, loud and safe", mark.count > 60_000 && mark.count < 200_000 && low.count > 60_000 && low.count < mark.count && mark.allSatisfy { $0.isFinite && abs($0) < 0.98 } && rms(mark) > -14, String(format: "%.1fs, %.1f dB", Double(mark.count) / sampleRate, mark.isEmpty ? 0 : rms(mark)))
