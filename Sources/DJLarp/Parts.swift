@@ -103,7 +103,7 @@ struct Fader: View {
     private func half(_ s: String, _ i: Int, _ level: Double, _ edge: Alignment) -> some View {
         ZStack(alignment: edge) {
             theme.deck(i).opacity(0.25 + 0.75 * level)
-            theme.display.text(s, 44 * scale).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(level > 0.45 ? theme.on(i) : theme.color("text")).padding(.horizontal, 14 * scale)
+            theme.body.text(s, 34 * scale).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(level > 0.45 ? theme.on(i) : theme.color("text")).padding(.horizontal, 14 * scale)
         }
     }
 }

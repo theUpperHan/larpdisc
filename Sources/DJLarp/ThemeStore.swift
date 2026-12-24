@@ -78,6 +78,8 @@ final class ThemeStore: ObservableObject {
         (url.lastPathComponent == "theme.djlarp" ? url.deletingLastPathComponent() : url).deletingPathExtension().lastPathComponent
     }
 
+    static func builtInThemes() -> [Theme] { files(builtInFolder).compactMap { u in var p: [String] = []; return (try? complete(u)).map { Theme($0, problems: &p) } } }
+
     func scan() {
         let order = ["Christmas", "takeover", "tomato", "oxblood", "bottle", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket"]
         entries = [(ThemeStore.builtInFolder, true), (ThemeStore.folder, false)].flatMap { dir, builtIn in
