@@ -549,7 +549,7 @@ enum Jingle {
                 let side: Float = k % 2 == 0 ? -0.6 : 0.6
                 for i in 0..<min(n, chop.count) {
                     low += (chop[i] - low) * dark; thin += (low - thin) * 0.03
-                    let v = (low - thin) * 0.55 * (1 - 0.45 * far) * min(1, Float(n - i) / 900)
+                    let v = (low - thin) * 0.30 * (1 - 0.45 * far) * min(1, Float(i) / 1_200) * min(1, Float(n - i) / 3_000)
                     softL[start + i] += v * (1 - max(0, side)); softR[start + i] += v * (1 + min(0, side))
                 }
             }
