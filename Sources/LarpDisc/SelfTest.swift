@@ -289,14 +289,14 @@ enum SelfTest {
                 } }
                 return Double(right) / Double(all)
             }
-            check("the bass plays the song, not itself", inTune(8, [0.2, 0.35, 2.85]) > 0.8 && inTune(32, [0.2, 0.6, 2.7]) > 0.8, String(format: "on the root %.0f%% and %.0f%% of the time", inTune(8, [0.2, 0.35, 2.85]) * 100, inTune(32, [0.2, 0.6, 2.7]) * 100))
+            check("the bass plays the song, not itself", inTune(8, [0.2, 0.35, 2.85]) > 0.8 && inTune(56, [0.2, 0.6, 2.7]) > 0.8, String(format: "on the root %.0f%% and %.0f%% of the time", inTune(8, [0.2, 0.35, 2.85]) * 100, inTune(56, [0.2, 0.6, 2.7]) * 100))
             /// Share of the time the low end is actually sounding.
             func busy(_ bar: Int) -> Double {
                 var a: Float = 0, b: Float = 0, e: [Float] = [], sum: Float = 0; let from = bar * 72_000
                 for i in from..<from + 16 * 72_000 { a += (rage.left[i] - a) * 0.0165; b += (a - b) * 0.0165; sum += b * b; if i % 960 == 959 { e.append((sum / 960).squareRoot()); sum = 0 } }
                 let top = e.sorted()[e.count * 95 / 100]; return Double(e.filter { $0 > top * 0.35 }.count) / Double(e.count)
             }
-            check("the bass leaves room", busy(8) < 0.42 && busy(32) < 0.52, String(format: "sounding %.0f%% and %.0f%% of the time", busy(8) * 100, busy(32) * 100))
+            check("the bass leaves room", busy(8) < 0.42 && busy(56) < 0.52, String(format: "sounding %.0f%% and %.0f%% of the time", busy(8) * 100, busy(56) * 100))
             func split(_ beat: Double, _ length: Double) -> Double {      // chest (90-250 Hz) against everything above 1 kHz, in dB
                 var a: Float = 0, b: Float = 0, c: Float = 0, d: Float = 0, chest = 0.0, bright = 0.0; let from = Int(beat * 18_000)
                 for i in from..<from + Int(length * 18_000) { let x = rage.left[i]; a += (x - a) * 0.032; b += (a - b) * 0.0117; chest += Double((a - b) * (a - b)); c += (x - c) * 0.123; d += (x - c - d) * 0.123; let h = x - c - d; bright += Double(h * h) }
@@ -314,8 +314,8 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
-            check("the second drop is the deepest of the first three", deep(32) > deep(8) + 0.5 && deep(32) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
-            check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
+            check("the third drop is the deepest of the first three", deep(56) > deep(8) + 0.5 && deep(56) > deep(32) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(56), deep(8), deep(32)))
+            check("rage pads sit on the sections", rage.cues == [0, 12, 48, 84], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
             for n in Jingle.melody where n.length >= 1 {

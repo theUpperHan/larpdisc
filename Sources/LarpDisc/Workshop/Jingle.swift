@@ -168,9 +168,10 @@ enum Jingle {
     }
 
     static let rageBars = 128
-    static let rageDrops = [8, 32, 52, 76, 100]        // bars
+    static let rageDrops = [8, 32, 56, 76, 100]        // bars, as you hear them
+    private static let written = [8, 32, 52, 76, 100]  // and as they're written: the second and third trade places at the end
 
-    /// Three minutes at 160, and no two drops alike: rage, a wall of bass, four to the floor, Jersey club, then drum and bass.
+    /// Three minutes at 160, and no two drops alike: rage, four to the floor, a wall of bass, Jersey club, then drum and bass.
     /// Counted at 80, so its claps land on two and four next to everything else.
     static func rage(voices given: [[Float]]) -> Sound {
         let voices = given + (given.count == shouts.count ? [Moxing.tagShout(), Moxing.tagChop(), Array(given[0].dropFirst(Int(1.07 * sampleRate)))] : []), tag = shouts.count
@@ -186,7 +187,7 @@ enum Jingle {
         func saw(_ p: Double) -> Double { 2 * (p - p.rounded(.down)) - 1 }
         func edge(_ t: Double, _ hold: Double, _ attack: Double = 500, _ release: Double = 120) -> Double { min(1, t * attack) * min(1, max(0, (hold - t) * release)) }
         let tune = melody.filter { $0.at < 64 }, verse = melody.filter { $0.at >= 64 }.map { (at: $0.at - 64, step: $0.step, length: $0.length) }
-        let drops = rageDrops.map { Double($0) * 4 }
+        let drops = written.map { Double($0) * 4 }
         // Everything stops before each drop. One shout, then a moment of nothing at all. That hole is what makes it land.
         let holes = drops.enumerated().map { ($0 == 1 ? $1 - 2 : $1 - 3, $1) } + [(62.0, 64.0), (158, 160), (238, 240), (334, 336), (430, 432)]
         func silent(_ beat: Double) -> Bool { holes.contains { beat >= $0.0 - 0.01 && beat < $0.1 - 0.01 } }
@@ -196,7 +197,7 @@ enum Jingle {
             add(&softL, &softR, beat, min(0.8, hold + 0.3), g, g) { t in
                 // Struck metal: many partials that don't line up, and the high ones die first. One pure tone that rings on is a whistle.
                 let w: Double = 2 * .pi * f * t
-                let low: Double = 0.62 * sin(w) * exp(-t * 7) + 0.50 * sin(w * 2.003) * exp(-t * 9)
+                let low: Double = 0.62 * sin(w) * exp(-t * 7) + 0.20 * sin(w * 2.003) * exp(-t * 16)
                 let high: Double = 0.42 * sin(w * 3.01) * exp(-t * 11) + 0.34 * sin(w * 4.17) * exp(-t * 14) + 0.30 * sin(w * 5.43) * exp(-t * 17)
                 let strike: Double = 0.22 * (sin(w * 8.9) + sin(w * 11.3)) * exp(-t * 38)
                 return Float((low + high + strike) * min(1, t * 1_500))
@@ -208,7 +209,7 @@ enum Jingle {
                 bell(from + n.at, f, hold, 0.30)
                 var low = 0.0; let open = 0.09 + 0.25 * rise * rise
                 add(&softL, &softR, from + n.at, hold, 0.10, 0.10) { t in
-                    let x = saw(f * t) + saw(f * 1.006 * t); low += (x - low) * open
+                    let x = saw(f * t) + saw(f * 1.012 * t) + saw(f * 0.5 * t); low += (x - low) * open
                     return Float(low * edge(t, hold, 300, 100))
                 }
             }
@@ -280,7 +281,7 @@ enum Jingle {
             return nil
         }
         // A different stack of saws in each ear. Long notes get chopped so they never just sit there.
-        func scream(_ beat: Double, _ n: (at: Double, step: Int, length: Double), _ g: Float, hot: Bool, chop: Double = 2, pure: Bool = false) {
+        func scream(_ beat: Double, _ n: (at: Double, step: Int, length: Double), _ g: Float, hot: Bool, chop: Double = 2) {
             guard !silent(beat) else { return }
             let f = hz(Double(semitones(n.step))), hold = n.length * spb
             func voice(_ detune: [Double]) -> (Double) -> Float {
@@ -295,13 +296,13 @@ enum Jingle {
                     return Float(tanh(low * 1.5) * gate * edge(t, hold))
                 }
             }
-            // `pure` keeps the saws within a few cents, so the note is a note.
-            add(&synthL, &none, beat, hold, g, 0, voice(pure ? [1, 1.005, 0.995, 1.008] : [1, 1.011, 0.988, 1.021]))
-            add(&synthR, &none, beat, hold, g, 0, voice(pure ? [1.001, 0.996, 1.006, 0.992] : [1.002, 0.991, 1.014, 0.979]))
+            // Never closer than this. Saws that nearly agree cancel out until one high harmonic is left, and that's a whistle.
+            add(&synthL, &none, beat, hold, g, 0, voice([1, 1.011, 0.988, 1.021]))
+            add(&synthR, &none, beat, hold, g, 0, voice([1.002, 0.991, 1.014, 0.979]))
         }
         for n in tune {
-            scream(32 + n.at, n, 0.62, hot: n.at >= 32, pure: true); if n.at >= 32 { bell(32 + n.at, hz(Double(semitones(n.step))), n.length * spb, 0.5) }
-            scream(128 + n.at, n, n.at >= 32 ? 0.62 : 0.52, hot: n.at >= 32, pure: true); bell(128 + n.at, hz(Double(semitones(n.step))), n.length * spb, 0.5)
+            scream(32 + n.at, n, 0.62, hot: n.at >= 32)
+            scream(128 + n.at, n, n.at >= 32 ? 0.62 : 0.52, hot: n.at >= 32)
             scream(208 + n.at, n, 0.55, hot: true)
             scream(400 + n.at, n, 0.50, hot: n.at >= 32, chop: 4)
             if n.at >= 32 { scream(464 + n.at - 32, n, 0.58, hot: true, chop: 3) }
@@ -478,12 +479,9 @@ enum Jingle {
                 clap(at + 1, 0.8); clap(at + 3, 0.8)
                 if k % 4 == 3 { for j in 0..<4 { kick(at + 3 + Double(j) * 0.25, true, root + Double(j) * 2) } }
             case 3:
-                // Jersey: five kicks that trip over themselves, and a squeaky bed.
+                // Jersey: five kicks that trip over themselves. No squeaky bed: over this much music it's just somebody whistling.
                 for b in [0, 1, 2, 2.75, 3.5] { kick(at + b, false, root); low(b, b == 2 ? 0.7 : 0.6) }
                 clap(at + 1, 0.55); clap(at + 2, 1.0); clap(at + 3.5, 0.6)
-                for (b, f) in [(0.5, 900.0), (1.5, 1_150), (2.5, 900), (3.25, 1_300)] where !silent(at + b) {
-                    add(&drumL, &drumR, at + b, 0.09, 0.20, 0.32) { t in Float(sin(2 * .pi * (f * t + 2_600 * t * t)) * edge(t, 0.09, 200, 40)) }
-                }
             case 4:
                 // Drum and bass: the kick ducks and weaves, the bass holds long notes underneath.
                 for b in k % 2 == 0 ? [0, 2.5] : [0, 0.5, 2.75] { kick(at + b, false, root, 1.05) }
@@ -645,8 +643,14 @@ enum Jingle {
         }
         let faster = [0.5, 0.5, 0.25, 0.25, 0.125, 0.125, 0.125, 0.125], triplets = [Double](repeating: 1.0 / 3, count: 6)
         stuck(94, faster); stuck(142, triplets); stuck(190, faster); stuck(270, faster); stuck(350, triplets); stuck(366, faster); stuck(446, triplets); stuck(494, faster)
+        // Four to the floor goes before the wall of bass. Each part ends in a hole of silence, so they can be swapped whole.
+        func swapped(_ x: [Float]) -> [Float] {
+            let at = [0, 32, 52, 76].map { Int(Double($0) * 4 * spb * sampleRate) }
+            return Array(x[at[0]..<at[1]] + x[at[2]..<at[3]] + x[at[1]..<at[2]] + x[at[3]...])
+        }
+        l = swapped(l); r = swapped(r)
         return Sound(name: "叮当铃铛", left: l, right: r, beat: Beat(bpm: 80, offset: 0),
-                     padNames: ["叮当", "猛的", "大低音", "炸"], cues: [0, 8, 32, 52].map { $0 * 4 * spb }, loud: true)
+                     padNames: ["叮当", "猛的", "锅炸了", "裤衩飞了"], cues: [0, 8, 32, 56].map { $0 * 4 * spb }, loud: true)
     }
 
     static func sleighBells() -> Sound {
