@@ -1,9 +1,9 @@
-// Draws the LarpDisc icons: a tonearm on a trackpad. Run icon/make.sh to rebuild the .icns files.
+// Draws the LarpDisc icons: one pad of the main panel, with an orange record running off the edge and a white tonearm. Run icon/make.sh to rebuild the .icns files.
 import AppKit
 import SwiftUI
 
 func hex(_ v: Int) -> CGColor { CGColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
-let field = hex(0xff4300), pad = hex(0xe8f2ea), arm = hex(0x0f100f)
+let field = hex(0x0f100f), record = hex(0xff4300), arm = hex(0xe8f2ea)
 
 func fill(_ c: CGContext, _ p: CGPath, _ k: CGColor) { c.setFillColor(k); c.addPath(p); c.fillPath() }
 func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: r).cgPath }
@@ -50,21 +50,23 @@ func render(_ px: Int, document: Bool) -> CGImage {
   if px <= 16 { // drawn pixel by pixel
     func block(_ x: Int, _ y: Int, _ w: Int, _ h: Int, _ k: CGColor) { c.setFillColor(k); c.fill(CGRect(x: x, y: y, width: w, height: h)) }
     let dx = document ? -1 : 0, dy = document ? 2 : 0
-    block(document ? 3 : 2, 5 + dy, document ? 10 : 12, 8, pad)
+    fill(c, disc(document ? 5.5 : 6, document ? 10.5 : 9.5, 6), record); block(4, document ? 9 : 8, 2, 2, field)
     for (x, y, w, h) in [(10, 2, 3, 3), (11, 5, 1, 2), (10, 7, 2, 1), (9, 8, 2, 1), (7, 9, 3, 1), (6, 10, 3, 1), (6, 11, 2, 1)] { block(x + dx, y + dy, w, h, arm) }
   } else {
     let small = px <= 32
     c.saveGState()
-    if document { c.translateBy(x: box.midX, y: box.midY + 0.07 * box.height); c.scaleBy(x: box.width / 824, y: box.width / 824) }
+    if document { c.translateBy(x: box.midX, y: box.midY + 0.115 * box.height); c.scaleBy(x: box.width / 824, y: box.width / 824) }
     else { c.translateBy(x: box.midX, y: box.midY); c.scaleBy(x: box.width / 824, y: box.width / 824) }
     c.translateBy(x: -512, y: -512)
-    fill(c, rounded(CGRect(x: 163, y: 354, width: 698, height: 476), 60), pad)
+    fill(c, disc(400, 624, 420), record); fill(c, disc(400, 624, 112), field)
+    c.translateBy(x: 742, y: 282); c.scaleBy(x: 1.2, y: 1.2); c.translateBy(x: -718, y: -270)
     fill(c, tonearm(small: small), arm)
+    if !small { fill(c, disc(718, 270, 32), field) }      // the pivot's hole is always black, even over the record
     c.restoreGState()
   }
   if document {
     let f = CGMutablePath(); f.move(to: CGPoint(x: box.maxX - fold, y: box.minY)); f.addLine(to: CGPoint(x: box.maxX - fold, y: box.minY + fold)); f.addLine(to: CGPoint(x: box.maxX, y: box.minY + fold)); f.closeSubpath()
-    fill(c, f, pad)
+    fill(c, f, arm)
   }
   return c.makeImage()!
 }
