@@ -312,10 +312,15 @@ enum SelfTest {
                 if abs(heard - Double(Jingle.semitones(n.step))) <= 1 { right += 1 }
             }
             check("the clown can sing", right >= 9, "\(right) of 11 notes")
-            let word = Sounds.ahh().left, plain = Sound(name: "A", left: word), big = Moxing.bellow("B", word, kick: true)!
-            let both = Sounds.kit("K", [big, plain], levels: [0.98, 0.62], loud: true)
-            func rms(_ h: (start: Double, end: Double)) -> Float { let s = both.left[Int(h.start * sampleRate)..<Int((h.start + 0.35) * sampleRate)]; return (s.reduce(0) { $0 + $1 * $1 } / Float(s.count)).squareRoot() }
-            check("猛的 is louder than the rest", rms(both.hits[0]) > 2 * rms(both.hits[1]), String(format: "%.1f dB up", 20 * log10(rms(both.hits[0]) / rms(both.hits[1]))))
+            // 猛的 keeps its voice: take the bass away and what's left is the original.
+            let word = Sounds.ahh().left, boomed = Moxing.subwoofer("B", word)!.left
+            func above(_ x: [Float]) -> [Float] {      // 24 dB an octave below 500 Hz
+                var y = x; for _ in 0..<4 { var lp: Float = 0; y = y.map { lp += ($0 - lp) * 0.063; return $0 - lp } }; return y
+            }
+            func below(_ x: [Float]) -> Float { var y = x; for _ in 0..<4 { var lp: Float = 0; y = y.map { lp += ($0 - lp) * 0.013; return lp } }; return (y.reduce(0) { $0 + $1 * $1 } / Float(y.count)).squareRoot() }
+            let p = above(word), q = above(Array(boomed.prefix(word.count)))
+            let same = zip(p, q).reduce(0) { $0 + $1.0 * $1.1 } / (p.reduce(0) { $0 + $1 * $1 } * q.reduce(0) { $0 + $1 * $1 }).squareRoot()
+            check("猛的 has the same voice and far more bass", same > 0.97 && below(boomed) > 8 * below(word), String(format: "voice match %.3f, bass x%.0f", same, below(boomed) / max(1e-6, below(word))))
         }
 
         // Themes
