@@ -29,7 +29,7 @@ Press **Return** to go live. Your cursor disappears and the trackpads become rec
 | 1–5 / 6–0 | Change the record on deck A / B |
 | S | Swap which trackpad is which deck |
 
-Drop any audio file onto a record to scratch it. Copy-protected files, such as Apple Music downloads, won't load.
+Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the record's name to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
 
 Scratch enough and you rise from *HAS A SPOTIFY PLAYLIST* to *HEADLINER (IN MY HEAD)*.
 

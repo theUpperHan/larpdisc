@@ -83,6 +83,12 @@ enum SelfTest {
         for s in Sounds.builtIns() { check("sound \(s.name)", s.left.allSatisfy(\.isFinite) && s.peaks.max()! > 0.3) }
         let ping = try? Sounds.load(URL(fileURLWithPath: "/System/Library/Sounds/Ping.aiff"))
         check("loads an audio file", (ping?.left.count ?? 0) > 10_000 && ping!.peaks.max()! > 0.01, "\(ping?.left.count ?? 0) samples")
+        // Extra arguments are audio files to try: `--selftest song.flac`
+        for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
+            let s = try? Sounds.load(URL(fileURLWithPath: path))
+            check("loads \((path as NSString).lastPathComponent)", (s?.peaks.max() ?? 0) > 0.01,
+                  String(format: "%.2fs", Double(s?.left.count ?? 0) / sampleRate))
+        }
         func pads(_ builtIn: Bool...) -> [Bool] {
             Trackpads.choose(builtIn.enumerated().map {
                 Pad(ref: UnsafeMutableRawPointer(bitPattern: $0.offset + 1)!, builtIn: $0.element, width: 1, height: 1)
