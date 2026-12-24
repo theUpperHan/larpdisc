@@ -155,7 +155,7 @@ enum Jingle {
         ("大低音！", "Rocko"), ("疯狂鹿！", "Rocko"), ("进鼓！", "Rocko"), ("快的！", "Tingting"),  // 14-17
     ]
 
-    /// What the remix shouts with. One laugh gives way to a real laughing box, and the deer to a real scream.
+    /// What the remix shouts with. One laugh gives way to a real laughing box, and the deer gets his yell.
     static func voices(_ said: [Sound?]) -> [[Float]] {
         (0..<shouts.count).map { n in
             if n == 11, !Moxing.box.isEmpty { return Moxing.box }
@@ -492,11 +492,11 @@ enum Jingle {
         speak(8, 220, 0.7, 0.75); speak(11, 228, 0.6, 0.8); gang(17, 9, 238.05, 0.95, 0.95)
         for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }
         speak(11, 252, 0.6, 0.7)
-        speak(3, 274, 0.5, 1); speak(15, 300, 1.0, 1.25, dirt: 1.6)                // 疯狂鹿! straight across the hole
+        speak(3, 274, 0.5, 1); speak(15, 300.6, 1.0, 1, dirt: 1.2, most: 2.7)                // 疯狂鹿!
         gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); echo(8, 351, 0.5, 0.9)
         gang(16, 16, 397.1, 1, 0.8)                                              // 进鼓!
         gang(9, 9, 402, 0.5); speak(17, 415, 0.6, 1); stutter(5, 422, 4, 0.25, 0.6); gang(5, 7, 430.05, 0.95, 0.9)
-        speak(15, 435, 0.8, 1, dirt: 1.6); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
+        speak(15, 435, 0.8, 1, dirt: 1.2, most: 4); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.65, 0.7); stutter(5, 461, 8, 0.25, 0.65)
         for b in stride(from: 466.0, to: 494, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.5) }
         speak(0, 497, 0.55); speak(11, 508, 0.55, 0.8)
 

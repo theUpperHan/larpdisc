@@ -41,7 +41,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 
 ## Fonts
 
-`fonts.display` is for the title, the BPM and the name in the corner. Go wild. `fonts.body` is for keys and controls. The themes that come with the app all leave it plain, because you have to read it in the dark. Yours don't have to.
+`fonts.display` is for the title, the BPM and the name in the corner. Go wild. `fonts.body` is for keys and controls. The themes that come with the app all leave it plain, because you have to read it in the dark. Yours don't have to. `fonts.wordmark` is optional, for when the name in the corner shouldn't look like the titles.
 
 | Setting | Values |
 |---|---|

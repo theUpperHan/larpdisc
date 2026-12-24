@@ -67,7 +67,7 @@ struct Stage: View {
 
     private func words(_ s: String, _ slot: Slot, _ size: CGSize, _ scale: CGFloat, _ theme: Theme, display: Bool = false) -> some View {
         let edge: Alignment = slot.align == "right" ? .trailing : slot.align == "center" ? .center : .leading
-        return (display ? theme.display : theme.body).text(s, CGFloat(slot.size ?? 16) * scale).lineLimit(1).minimumScaleFactor(0.6)
+        return (display ? theme.wordmark : theme.body).text(s, CGFloat(slot.size ?? 16) * scale).lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(theme.color(slot.color ?? "text")).frame(width: size.width, height: size.height, alignment: edge)
     }
 

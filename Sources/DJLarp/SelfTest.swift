@@ -330,7 +330,18 @@ enum SelfTest {
             let shy = Sounds.ahh().left.map { $0 * 0.2 }, bold = Moxing.louder(shy, to: -9), roar = Moxing.deer(Sounds.ahh().left)
             func rms(_ x: [Float]) -> Double { let p = x.map(abs).max()!, y = x.filter { abs($0) > p * 0.02 }; return 10 * log10(Double(y.reduce(0) { $0 + $1 * $1 }) / Double(y.count)) }
             check("quiet sounds come up", rms(bold) > rms(shy) + 8 && bold.allSatisfy { abs($0) < 0.98 }, String(format: "%.1f to %.1f dB", rms(shy), rms(bold)))
-            check("the deer screams", roar.count > 100_000 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 } && rms(roar) > -12, String(format: "%.1f dB", roar.isEmpty ? 0 : rms(roar)))
+// The word has to stay a word: loud and rough, but shaped like the voice it came from.
+            func shape(_ x: [Float]) -> [Double] {
+                stride(from: 0, to: 24, by: 1).flatMap { k -> [Double] in
+                    let f = 160 * pow(5_000 / 160, Double(k) / 23), w = Float(2 * sin(.pi * f / sampleRate)); var lo: Float = 0, bp: Float = 0, sum = 0.0, out: [Double] = []
+                    for (i, v) in x.enumerated() { lo += w * bp; bp += w * (v - lo - 0.3 * bp); sum += Double(bp * bp); if i % 1_920 == 1_919 { out.append(log10(sum / 1_920 + 1e-5)); sum = 0 } }
+                    return out
+                }
+            }
+            let mouth = Moxing.deerVoice(Sounds.ahh().left), shaped = shape(mouth), heard = shape(Array(roar.prefix(mouth.count)))
+            let n = Double(min(shaped.count, heard.count)), ma = shaped.reduce(0, +) / n, mb = heard.reduce(0, +) / n
+            var ab = 0.0, aa = 0.0, bb = 0.0; for (p, q) in zip(shaped, heard) { ab += (p - ma) * (q - mb); aa += (p - ma) * (p - ma); bb += (q - mb) * (q - mb) }
+            check("the deer can be understood", ab / (aa * bb).squareRoot() > 0.9 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 }, String(format: "%.2f like the plain voice", ab / (aa * bb).squareRoot()))
             // While a pad sounds, the song steps back, and then returns.
             let tune = Deck(), pads = Deck(), mix = Master(); tune.load(tone); tune.setPlaying(true)
             pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
@@ -374,7 +385,7 @@ enum SelfTest {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".djlarp"))).map { Theme($0, problems: &p) }
             check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1
-                  && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
+                  && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || s.path.hasPrefix("fonts.wordmark.") || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
             if let t {      // what we save must read back the same
                 var q: [String] = []; let again = (try? Theme.json(Data(Theme.write(t.raw).utf8))).map { Theme($0, problems: &q) }
                 check("theme \(name) survives saving", again != nil && q.isEmpty && NSDictionary(dictionary: again!.raw).isEqual(to: t.raw))
