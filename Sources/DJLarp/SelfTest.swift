@@ -1,0 +1,188 @@
+import Foundation
+
+/// Runs the record physics offline, with no sound or trackpad.
+enum SelfTest {
+    static func run() -> Bool {
+        var ok = true
+        func check(_ name: String, _ pass: Bool, _ note: String = "") {
+            print(pass ? "ok   " : "FAIL ", name, note); if !pass { ok = false }
+        }
+        // A steady tone that never stops by itself
+        let tone = Sound(name: "TONE", left: (0..<48_000).map { Float(0.3 * sin(2 * .pi * 440 * Double($0) / 48_000)) }, beat: Beat(bpm: 120, offset: 0))
+        let deck = Deck(); deck.load(tone)
+        let master = Master()
+        var l = [Float](repeating: 0, count: 128), r = l, peak: Float = 0, finite = true
+        func run(_ seconds: Double, _ each: () -> Void = {}) {
+            peak = 0
+            for _ in 0..<Int(seconds * sampleRate / 128) {
+                each(); master.render([deck], 128, &l, &r)
+                for x in l { peak = max(peak, abs(x)); if !x.isFinite { finite = false } }
+            }
+        }
+        let block = 128 / sampleRate
+        run(0.2); check("still record is silent", peak < 0.001, "peak \(peak)")
+        deck.setPlaying(true); run(1.5)
+        check("motor reaches 1x", abs(deck.view.speed - 1) < 0.01, "speed \(deck.view.speed)")
+        check("motor makes sound", peak > 0.1, "peak \(peak)")
+        deck.hold(true); run(0.3)
+        check("a still hand stops it", abs(deck.view.speed) < 0.01 && peak > 0, "speed \(deck.view.speed)")
+        let from = deck.view.position
+        run(0.2) { deck.move(seconds: -2 * block) }
+        check("pulling back plays backwards", deck.view.speed < -1.8, "speed \(deck.view.speed)")
+        check("backwards makes sound", peak > 0.1, "peak \(peak)")
+        run(0.2); let moved = deck.view.position - from
+        check("record tracks the hand", abs(moved + 0.4) < 0.01, "moved \(moved)s, wanted -0.4s")
+        run(0.15) { deck.move(seconds: 2 * block) }
+        check("both reversals are counted", deck.view.reversals == 2, "\(deck.view.reversals)")
+        deck.hold(false); run(1)
+        check("letting go returns to 1x", abs(deck.view.speed - 1) < 0.01)
+        deck.setMuted(true); run(0.1); run(0.1); check("cut mutes", peak < 0.001, "peak \(peak)")
+        for s in Sounds.builtIns() { check("sound \(s.name)", s.left.allSatisfy(\.isFinite) && s.peaks.max()! > 0.3) }
+        let ping = try? Sounds.load(URL(fileURLWithPath: "/System/Library/Sounds/Ping.aiff"))
+        check("loads an audio file", (ping?.left.count ?? 0) > 10_000 && ping!.peaks.max()! > 0.01, "\(ping?.left.count ?? 0) samples")
+        // Extra arguments are audio files to try: `--selftest song.flac`
+        for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
+            let s = try? Sounds.load(URL(fileURLWithPath: path))
+            check("loads \((path as NSString).lastPathComponent)", (s?.peaks.max() ?? 0) > 0.01,
+                  String(format: "%.2fs", Double(s?.left.count ?? 0) / sampleRate))
+        }
+        func pads(_ builtIn: Bool...) -> [Bool] {
+            Trackpads.choose(builtIn.enumerated().map {
+                Pad(ref: UnsafeMutableRawPointer(bitPattern: $0.offset + 1)!, builtIn: $0.element, width: 1, height: 1)
+            }).map(\.builtIn)
+        }
+        check("two external pads win over built-in", pads(true, false, false) == [false, false])
+        check("one external pad pairs with built-in", pads(false, true) == [true, false])
+        check("built-in works alone", pads(true) == [true])
+        // Tempo, cue
+        deck.setTempo(1.1); run(1); check("tempo changes speed", abs(deck.view.speed - 1.1) < 0.01, "speed \(deck.view.speed)")
+        deck.jump(to: 0.3); run(0.02); deck.setCue(); let cue = deck.view.cue
+        run(0.5); deck.goToCue(); run(0.3)
+        check("cue returns and stops", abs(deck.view.position - cue) < 0.001 && !deck.view.playing, "\(deck.view.position) vs \(cue)")
+
+        // Effects: loudness of a tone after each one
+        func level(_ hz: Double, _ setup: (Deck) -> Void) -> Float {
+            let d = Deck()
+            d.load(Sound(name: "T", left: (0..<48_000).map { Float(0.3 * sin(2 * .pi * hz * Double($0) / 48_000)) }, beat: Beat(bpm: 120, offset: 0)))
+            setup(d); d.setPlaying(true)
+            var loud: Float = 0; let m = Master()
+            for i in 0..<750 { m.render([d], 128, &l, &r); if i > 500 { loud = max(loud, l.map(abs).max()!) } }
+            return loud
+        }
+        let flat = level(100) { _ in }
+        check("EQ low kill", level(60) { $0.setEQ(0, -30) } < flat * 0.1)
+        check("EQ low leaves highs", abs(level(5_000) { $0.setEQ(0, -30) } / flat - 1) < 0.1)
+        check("EQ high kill", level(12_000) { $0.setEQ(2, -30) } < flat * 0.1)
+        check("EQ mid cut", level(1_000) { $0.setEQ(1, -24) } < flat * 0.1)
+        check("filter left keeps bass", level(100) { $0.setFilter(-0.8) } > flat * 0.7 && level(6_000) { $0.setFilter(-0.8) } < flat * 0.1)
+        check("filter right keeps highs", level(6_000) { $0.setFilter(0.7) } > flat * 0.7 && level(100) { $0.setFilter(0.7) } < flat * 0.1)
+        check("loudness is evened out", abs(level(440) { _ in } - 0.37) < 0.03, "\(level(440) { _ in })")
+
+        do {    // echo rings after the deck stops
+            let d = Deck(); d.load(tone); d.setClock(echoSeconds: 0.25, chopHz: 8); d.setEcho(true); d.setPlaying(true)
+            for _ in 0..<375 { master.render([d], 128, &l, &r) }
+            d.setEcho(false); d.setMuted(true)
+            for _ in 0..<150 { master.render([d], 128, &l, &r) }
+            let early = l.map(abs).max()!
+            for _ in 0..<2000 { master.render([d], 128, &l, &r) }
+            check("echo rings, then dies", early > 0.02 && l.map(abs).max()! < 0.001, "\(early)")
+        }
+        do {    // loop, slip, pads
+            let d = Deck(); d.load(Sounds.beat())
+            func go(_ s: Double, _ each: () -> Void = {}) { for _ in 0..<Int(s * sampleRate / 128) { each(); master.render([d], 128, &l, &r) } }
+            d.setPlaying(true); go(1); d.setLoop(beats: 1); let loop = d.view.loop!
+            go(5); let p = d.view.position
+            check("loop stays put", p >= loop.start - 0.01 && p <= loop.start + loop.length + 0.01 && abs(loop.length - 60.0 / 92) < 0.001)
+            d.setLoop(beats: nil); go(1); check("loop lets go", d.view.position > loop.start + loop.length)
+            d.setSlip(true); let before = d.view.position
+            d.hold(true); go(1) { d.move(seconds: -block) }; d.hold(false); go(0.02)
+            check("slip returns to where it would be", abs(d.view.position - before - 1.02) < 0.02, "\(d.view.position - before)")
+            d.pad(2); go(0.1); check("pad jumps", abs(d.view.position - d.view.pads[2]! - 0.1) < 0.02)
+        }
+        do {    // a record of separate sounds behaves like a sampler
+            let gap = [Float](repeating: 0, count: 9_600), a = Sounds.ahh().left
+            let kit = Sound(name: "KIT", left: a + gap + a + gap + a)
+            check("finds the hits", kit.hits.count == 3 && kit.beat == nil, "\(kit.hits.count)")
+            let d = Deck(); d.load(kit); d.pad(1)
+            for _ in 0..<150 { master.render([d], 128, &l, &r) }
+            let on = d.view.playing
+            for _ in 0..<375 { master.render([d], 128, &l, &r) }
+            check("pad plays one hit and stops", on && !d.view.playing && d.view.position < kit.hits[2].start, "\(d.view.position)")
+            d.setCut(.stab); d.hold(true); var back: Float = 0
+            for i in 0..<100 { d.move(seconds: -block); master.render([d], 128, &l, &r); if i > 20 { back = max(back, l.map(abs).max()!) } }
+            check("stab mutes the way back", back < 0.001, "\(back)")
+        }
+        do {    // seams don't click: biggest step stays near the tone's own
+            let d = Deck(); d.load(tone); d.setPlaying(true); var last: Float = 0, step: Float = 0
+            for i in 0..<1500 {
+                if i > 300, i % 97 == 0 { d.jump(to: Double(i % 7) * 0.0731) }
+                master.render([d], 128, &l, &r)
+                for x in l { if i > 300 { step = max(step, abs(x - last)) }; last = x }
+            }
+            check("jumps don't click", step < 0.06, "\(step)")
+        }
+        do {    // speed: two busy decks
+            let a = Deck(), b = Deck()
+            for d in [a, b] { d.load(Sounds.beat()); d.setPlaying(true); d.setEQ(0, -6); d.setEQ(1, 3); d.setEQ(2, -3); d.setFilter(0.3); d.setEcho(true) }
+            let t = Date(); for _ in 0..<3750 { master.render([a, b], 128, &l, &r) }
+            let load = Date().timeIntervalSince(t) / 10 * 100
+            check("audio is cheap", load < 15, String(format: "%.1f%% of one core", load))
+        }
+
+        // Beat finding, on click-and-noise tracks with a known answer
+        func track(_ bpm: Double, _ start: Double) -> Sound {
+            var x = (0..<Int(40 * sampleRate)).map { _ in Float.random(in: -0.02...0.02) }
+            var n = 0
+            while true {
+                let at = Int((start + Double(n) * 30 / bpm) * sampleRate)
+                if at + 4000 >= x.count { break }
+                for i in 0..<4000 {
+                    let t = Double(i) / sampleRate
+                    x[at + i] += n % 2 == 0 ? Float(0.8 * sin(2 * .pi * 60 * t) * exp(-t * 30)) : Float.random(in: -0.2...0.2) * Float(exp(-t * 90))
+                }
+                n += 1
+            }
+            return Sound(name: "T", left: x)
+        }
+        let one = track(124, 0.2), two = track(98.5, 0.37)
+        for (s, bpm, start) in [(one, 124.0, 0.2), (two, 98.5, 0.37)] {
+            let b = s.beat ?? Beat(bpm: 0, offset: 0), period = 60 / bpm
+            var late = b.offset - start; late -= (late / period).rounded() * period
+            check("finds \(bpm) BPM", abs(b.bpm - bpm) < 0.1 && abs(late) < 0.02, String(format: "got %.2f, beat off by %.0f ms", b.bpm, late * 1000))
+        }
+        check("no beat in a vowel", Sounds.ahh().beat == nil)
+        let a = Deck(), b = Deck(); a.load(one); b.load(two); a.setPlaying(true)
+        func both(_ seconds: Double) {
+            for i in 0..<Int(seconds * sampleRate / 128) {
+                master.render([a, b], 128, &l, &r)
+                if i % 12 == 0 { Sync.tick(leader: a, follower: b) }
+            }
+        }
+        both(1.3); b.setPlaying(true); Sync.tick(leader: a, follower: b, jump: true); both(6)
+        let gap = Sync.plan(leader: a.view, follower: b.view)!.behind
+        check("sync locks the beats", abs(gap) < 0.01 && abs(b.view.tempo - 124 / 98.5) < 0.005, String(format: "%.1f ms apart, tempo %.3f", gap * 1000, b.view.tempo))
+        b.hold(true); both(0.4); b.hold(false); both(9)
+        check("sync recovers after a scratch", abs(Sync.plan(leader: a.view, follower: b.view)!.behind) < 0.01)
+
+        // Hands
+        func play(_ steps: [(Int, Float)]) -> [Hand.Move] {   // fingers down, x position; 10 ms apart
+            var hand = Hand(), all: [Hand.Move] = []
+            for (i, s) in steps.enumerated() {
+                let f = (0..<s.0).map { Finger(id: Int32($0), x: s.1, y: 0.5) }
+                all += hand.update(f, width: 100, height: 80, at: Double(i) * 0.01)
+            }
+            return all
+        }
+        func drags(_ m: [Hand.Move]) -> Double { m.reduce(0) { if case .drag(let d) = $1 { return $0 + d }; return $0 } }
+        let still = { (n: Int) in play([(n, 0.5), (n, 0.5), (0, 0)]) }
+        check("one-finger tap plays", still(1) == [.tap(1)])
+        check("three-finger tap cues", still(3).last == .tap(3))
+        check("two-finger tap does nothing", !still(2).contains { if case .tap = $0 { return true }; return false })
+        check("one finger can't scratch", play([(1, 0.2), (1, 0.5), (0, 0)]).isEmpty)
+        let scratch = play([(1, 0.2), (2, 0.2), (2, 0.3), (1, 0.4), (0, 0)])
+        check("two fingers scratch", scratch.contains(.hold(true)) && scratch.last == .hold(false) && abs(drags(scratch) - 20) < 0.01)
+        check("four fingers are ignored", play([(4, 0.2), (4, 0.6), (2, 0.8), (0, 0)]).isEmpty)
+        check("output is finite", finite)
+        return ok
+    }
+}

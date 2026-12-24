@@ -1,0 +1,66 @@
+import Foundation
+
+let sampleRate = 48_000.0
+
+/// Audio plus everything worth knowing about it before it hits a deck.
+final class Sound {
+    let name: String
+    let left: [Float], right: [Float]
+    let beat: Beat?
+    let peaks: [Float]                 // whole track, 240 steps
+    let detail: [Float]                // Sound.detailRate steps a second, for the close-up
+    let trim: Float                    // evens out loud and quiet tracks
+    let hits: [(start: Double, end: Double)]   // separate sounds on a beatless record
+    let cues: [Double]                 // where the pads start out
+    static let detailRate = 150.0
+    var seconds: Double { Double(left.count) / sampleRate }
+    /// Short records without a beat play once and stop, like a sampler pad.
+    var oneShot: Bool { beat == nil && seconds < 20 }
+
+    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil) {
+        let right = right ?? left
+        self.name = name; self.left = left; self.right = right
+        let beat = known ?? BeatFinder.find(left)
+        self.beat = beat
+        let step = Int(sampleRate / Sound.detailRate)
+        var detail: [Float] = [], power: [Float] = []
+        for from in stride(from: 0, to: left.count, by: step) {
+            var m: Float = 0, p: Float = 0
+            let to = min(from + step, left.count)
+            for i in from..<to { m = max(m, abs(left[i]), abs(right[i])); p += left[i] * left[i] }
+            detail.append(m); power.append((p / Float(to - from)).squareRoot())
+        }
+        self.detail = detail
+        let n = detail.count
+        peaks = (0..<240).map { b in detail[min(n - 1, b * n / 240)..<min(n, max(b * n / 240 + 1, (b + 1) * n / 240))].max() ?? 0 }
+        let loud = power.sorted()[min(n - 1, n * 9 / 10)]
+        trim = loud > 0.0001 ? min(3, max(0.3, 0.26 / loud)) : 1
+
+        var hits: [(start: Double, end: Double)] = []
+        if beat == nil, left.count < Int(20 * sampleRate) {
+            let floor = (detail.max() ?? 0) * 0.05
+            var start: Int?, quiet = 0
+            for i in 0...n {
+                if i < n, detail[i] > floor { if start == nil { start = i }; quiet = 0; continue }
+                quiet += 1
+                if let s = start, quiet > 12 || i == n {        // 80 ms of silence ends a sound
+                    let e = i - quiet + 1
+                    if e - s > 5 { hits.append((Double(s) / Sound.detailRate, min(Double(left.count) / sampleRate, Double(e + 2) / Sound.detailRate))) }
+                    start = nil
+                }
+            }
+        }
+        self.hits = hits
+        if let beat {
+            // Four spots spread over the track, each on a phrase.
+            let beats = max(4, Int(((Double(left.count) / sampleRate - beat.offset) * beat.bpm / 60).rounded(.down)))
+            let phrase = beats >= 128 ? 32 : beats >= 64 ? 16 : beats >= 16 ? 4 : 1
+            cues = (0..<4).map { beat.offset + Double($0 * beats / 4 / phrase * phrase) * 60 / beat.bpm }
+        } else {
+            cues = hits.isEmpty ? [0] : hits.prefix(4).map(\.start)
+        }
+    }
+
+    /// The spoken or played hit that starts at this moment ends here.
+    func end(ofHitAt t: Double) -> Double? { hits.first { abs($0.start - t) < 0.02 }?.end }
+}

@@ -1,109 +1,202 @@
 import Foundation
 import os
 
-let sampleRate = 48_000.0
-
-final class Sound {
-    let name: String
-    let left: [Float], right: [Float]
-    let peaks: [Float]
-    let beat: Beat?
-    var seconds: Double { Double(left.count) / sampleRate }
-    init(name: String, left: [Float], right: [Float]? = nil, beat: Beat? = nil) {
-        self.beat = beat ?? BeatFinder.find(left)
-        self.name = name; self.left = left; self.right = right ?? left
-        let bins = 240, n = left.count
-        peaks = (0..<bins).map { b in
-            let from = b * n / bins, to = max(from + 1, (b + 1) * n / bins)
-            var m: Float = 0
-            for i in stride(from: from, to: min(to, n), by: max(1, (to - from) / 200)) { m = max(m, abs(left[i])) }
-            return m
-        }
-    }
+enum Cut: Int, CaseIterable {
+    case off, stab, chop
+    var name: String { ["OFF", "STAB", "CHOP"][rawValue] }
 }
 
 /// One record. A hand on it drags the position; letting go hands it back to the motor.
 final class Deck {
-    struct View { var position = 0.0, speed = 0.0, held = false, playing = false, tempo = 1.0, cue = 0.0, reversals = 0; var sound: Sound? }
+    struct View {
+        var position = 0.0, speed = 0.0, held = false, playing = false, tempo = 1.0, cue = 0.0, reversals = 0
+        var sound: Sound?
+        var pads: [Double?] = [nil, nil, nil, nil]
+        var loop: Loop?
+        var slip = false, cut = Cut.off, filter = 0.0, eq = [0.0, 0.0, 0.0], muted = false, echo = false
+    }
+    struct Loop: Equatable { var start: Double, length: Double }
 
     private var lock = os_unfair_lock_s()
     // Shared, guarded by the lock.
-    private var held = false, motor = false, muted = false, level: Float = 1
-    private var pendingMove = 0.0, pendingJump: Double?
-    private var tempo = 1.0, nudge = 0.0, cue = 0.0
-    private var sound: Sound?
+    private var state = View()
+    private var level: Float = 1, nudge = 0.0, sweep = 0.0, echoSeconds = 0.4, chopHz = 8.0
+    private var pendingMove = 0.0, pendingJump: Double?, pendingStop: Double?, clearStop = false, stopped = false
     private var retired: [Sound] = []      // so the audio thread never frees a buffer
-    private var published = View()
     // Audio thread only.
-    private var aHeld = false, aMotor = false, aSpeed = 1.0, aSound: Sound?
-    private var position = 0.0, velocity = 0.0, target = 0.0
-    private var gain: Float = 0, gainTarget: Float = 1
-    private var direction = 0, reversals = 0
+    private var now = View(), speed = 1.0, filterTarget = 0.0, echoDelay = 0.4, chop = 8.0
+    private var position = 0.0, velocity = 0.0, target = 0.0, ghost = 0.0, stopAt: Double?
+    private var gain: Float = 0, gainTarget: Float = 1, clock = 0.0
+    private var lastL: Float = 0, lastR: Float = 0, clickL: Float = 0, clickR: Float = 0, jumped = false
+    private var direction = 0, reversals = 0, eqNow = [0.0, 0.0, 0.0]
+    private var low = Biquad(), mid = Biquad(), high = Biquad(), filter = SweepFilter(), echo = Echo()
+    private var bufL = [Float](repeating: 0, count: 4096), bufR = [Float](repeating: 0, count: 4096)
 
     private func locked<T>(_ body: () -> T) -> T {
         os_unfair_lock_lock(&lock); defer { os_unfair_lock_unlock(&lock) }
         return body()
     }
 
-    func load(_ s: Sound) { locked { if let old = sound { retired.append(old) }; sound = s; cue = 0; tempo = 1; nudge = 0; seek(0) } }
-    private func seek(_ seconds: Double) { pendingJump = seconds * sampleRate; pendingMove = 0; published.position = seconds }
-    func hold(_ on: Bool) { locked { held = on } }
+    // MARK: Controls, from any thread
+
+    var view: View { locked { state } }
+
+    func load(_ s: Sound) {
+        locked {
+            if let old = state.sound { retired.append(old) }
+            state.sound = s; state.tempo = 1; state.loop = nil; nudge = 0
+            state.pads = (0..<4).map { $0 < s.cues.count ? s.cues[$0] : nil }
+            state.cue = s.beat?.offset ?? s.cues[0]
+            seek(state.cue)
+        }
+    }
+    private func seek(_ t: Double, stop: Double? = nil) {
+        pendingJump = t * sampleRate; pendingMove = 0; state.position = t
+        pendingStop = stop.map { $0 * sampleRate }; clearStop = stop == nil
+    }
+    func hold(_ on: Bool) { locked { state.held = on } }
     func move(seconds: Double) { locked { pendingMove += seconds * sampleRate } }
-    func setPlaying(_ on: Bool) { locked { motor = on } }
-    func setTempo(_ v: Double) { locked { tempo = v } }
+    func setPlaying(_ on: Bool) { locked { state.playing = on; stopped = false } }
+    func setTempo(_ v: Double) { locked { state.tempo = v } }
     func setNudge(_ v: Double) { locked { nudge = v } }
     func jump(to seconds: Double) { locked { seek(seconds) } }
-    func setCue() { locked { cue = published.position } }
+    func setCue() { locked { state.cue = state.position } }
     /// Back to the cue point, stopped, ready to drop again.
-    func goToCue() { locked { motor = false; seek(cue) } }
-    func setMuted(_ on: Bool) { locked { muted = on } }
+    func goToCue() { locked { state.playing = false; state.loop = nil; seek(state.cue) } }
+
+    /// Fires a pad. An empty pad remembers the current spot instead.
+    func pad(_ i: Int) {
+        locked {
+            guard let s = state.sound else { return }
+            guard let at = state.pads[i] else { state.pads[i] = state.position; return }
+            state.loop = nil
+            seek(at, stop: s.end(ofHitAt: at))
+            state.playing = true; stopped = false
+        }
+    }
+    func clearPad(_ i: Int) { locked { state.pads[i] = nil } }
+
+    /// Loops the given number of beats, starting on the beat just played.
+    func setLoop(beats: Double?) {
+        locked {
+            guard let beats, let s = state.sound else { state.loop = nil; return }
+            let beat = 60 / (s.beat?.bpm ?? 120), origin = s.beat?.offset ?? 0
+            let grid = min(1, beats) * beat
+            let start = state.loop?.start ?? origin + ((state.position - origin) / grid + 0.05).rounded(.down) * grid
+            state.loop = Loop(start: start, length: beats * beat)
+        }
+    }
+    func setSlip(_ on: Bool) { locked { state.slip = on } }
+    func setCut(_ c: Cut) { locked { state.cut = c } }
+    func setMuted(_ on: Bool) { locked { state.muted = on } }
     func setLevel(_ v: Float) { locked { level = v } }
-    var view: View { locked { var v = published; v.held = held; v.playing = motor; v.tempo = tempo; v.cue = cue; v.sound = sound; return v } }
+    func setFilter(_ v: Double) { locked { state.filter = v } }
+    /// A finger on the pad: added to the knob, gone when it lifts.
+    func setSweep(_ v: Double) { locked { sweep = v } }
+    func setEQ(_ band: Int, _ dB: Double) { locked { state.eq[band] = dB } }
+    func setEcho(_ on: Bool) { locked { state.echo = on } }
+    func setClock(echoSeconds e: Double, chopHz c: Double) { locked { echoSeconds = e; chopHz = c } }
+
+    // MARK: Audio thread
 
     /// Adds this deck into the output buffers.
     func render(_ frames: Int, _ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>) {
         if os_unfair_lock_trylock(&lock) {
-            if let to = pendingJump { position = to; target = to; velocity = motor ? velocity : 0; gain = 0; pendingJump = nil }
-            if held && !aHeld { target = position }
-            aHeld = held; aMotor = motor; aSpeed = tempo * (1 + nudge); aSound = sound
+            if stopped { state.playing = false; stopped = false }
+            if let to = pendingJump {
+                position = to; target = to; ghost = to; jumped = true
+                if !state.playing { velocity = 0 } else if !state.held { velocity = sampleRate * state.tempo }
+                stopAt = pendingStop; pendingJump = nil; pendingStop = nil
+            }
+            if clearStop { stopAt = nil; clearStop = false }
+            let wasHeld = now.held
+            now = state
+            if now.held && !wasHeld { target = position; ghost = position; stopAt = nil; clock = 0 }
+            if !now.held && wasHeld && now.slip && now.playing { position = ghost; velocity = sampleRate * now.tempo; jumped = true }
             target += pendingMove; pendingMove = 0
-            gainTarget = muted ? 0 : level
-            published.position = position / sampleRate
-            published.speed = velocity / sampleRate
-            published.reversals = reversals
+            speed = now.tempo * (1 + nudge)
+            filterTarget = max(-1, min(1, now.filter + sweep)); echoDelay = echoSeconds; chop = chopHz
+            gainTarget = now.muted ? 0 : level
+            state.position = position / sampleRate; state.speed = velocity / sampleRate; state.reversals = reversals
             os_unfair_lock_unlock(&lock)
         }
-        guard let s = aSound, s.left.count > 4 else { return }
-        let n = s.left.count, dt = 1 / sampleRate
-        let stiffness = 180.0
-        let motorSpeed = aMotor ? sampleRate * aSpeed : 0
-        let settle = 1 - exp(-dt / (aMotor ? 0.09 : 0.22))
-        s.left.withUnsafeBufferPointer { l in
-            s.right.withUnsafeBufferPointer { r in
-                for i in 0..<frames {
-                    if aHeld {   // critically damped spring: smooths the ~100 Hz touch frames
-                        velocity += (stiffness * stiffness * (target - position) - 2 * stiffness * velocity) * dt
-                    } else {
-                        velocity += (motorSpeed - velocity) * settle
-                    }
-                    position += velocity * dt
-                    let speed = abs(velocity) / sampleRate
-                    // A needle on a still record is silent.
-                    let wanted = gainTarget * Float(min(1, speed / 0.12))
-                    gain += (wanted - gain) * 0.012
-                    let base = position.rounded(.down)
-                    let f = Float(position - base)
-                    var k = Int(base) % n; if k < 0 { k += n }
-                    let a = k == 0 ? n - 1 : k - 1, c = k + 1 == n ? 0 : k + 1, d = c + 1 == n ? 0 : c + 1
-                    outL[i] += gain * cubic(l[a], l[k], l[c], l[d], f)
-                    outR[i] += gain * cubic(r[a], r[k], r[c], r[d], f)
-                }
+        guard let s = now.sound, s.left.count > 4, frames <= bufL.count else { return }
+        for (i, dB) in now.eq.enumerated() where dB != eqNow[i] {
+            eqNow[i] = dB
+            switch i {
+            case 0: low.set(.lowShelf, hz: 220, dB: dB)
+            case 1: mid.set(.peak, hz: 1_000, dB: dB)
+            default: high.set(.highShelf, hz: 3_800, dB: dB)
             }
         }
-        if aHeld, abs(velocity) > sampleRate * 0.25 {
-            let now = velocity > 0 ? 1 : -1
-            if direction != 0 && now != direction { reversals += 1 }
-            direction = now
+        bufL.withUnsafeMutableBufferPointer { bl in
+            bufR.withUnsafeMutableBufferPointer { br in
+                s.left.withUnsafeBufferPointer { l in
+                    s.right.withUnsafeBufferPointer { r in turn(frames, s, l, r, bl.baseAddress!, br.baseAddress!) }
+                }
+                let flat = eqNow == [0, 0, 0]
+                for i in 0..<frames {
+                    if i & 15 == 0 { filter.follow(filterTarget) }
+                    if !flat { low.run(&bl[i], &br[i]); mid.run(&bl[i], &br[i]); high.run(&bl[i], &br[i]) }
+                    filter.run(&bl[i], &br[i])
+                }
+                echo.run(bl.baseAddress!, br.baseAddress!, frames, on: now.echo, seconds: echoDelay)
+                for i in 0..<frames { outL[i] += bl[i]; outR[i] += br[i] }
+            }
+        }
+        if now.held, abs(velocity) > sampleRate * 0.25 {
+            let d = velocity > 0 ? 1 : -1
+            if direction != 0 && d != direction { reversals += 1 }
+            direction = d
+        }
+    }
+
+    private func turn(_ frames: Int, _ s: Sound, _ l: UnsafeBufferPointer<Float>, _ r: UnsafeBufferPointer<Float>,
+                      _ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>) {
+        let n = l.count, dt = 1 / sampleRate, stiffness = 180.0
+        var motor = now.playing ? sampleRate * speed : 0
+        var settle = 1 - exp(-dt / (now.playing ? 0.09 : 0.22))
+        let loop = now.loop.map { (end: ($0.start + $0.length) * sampleRate, length: $0.length * sampleRate) }
+        for i in 0..<frames {
+            if now.held {   // critically damped spring: smooths the ~100 Hz touch frames
+                velocity += (stiffness * stiffness * (target - position) - 2 * stiffness * velocity) * dt
+                ghost += motor * dt
+                if let loop, ghost >= loop.end { ghost -= loop.length }
+            } else {
+                velocity += (motor - velocity) * settle
+                if let loop, now.playing, position >= loop.end, position < loop.end + loop.length {
+                    position -= loop.length; jumped = true
+                }
+                if s.oneShot, now.playing, loop == nil {
+                    let end = stopAt ?? ((position / Double(n)).rounded(.down) + 1) * Double(n)
+                    stopAt = end
+                    if position + motor * dt * 2 >= end {
+                        velocity = 0; motor = 0; settle = 1; now.playing = false; stopped = true; stopAt = nil
+                    }
+                }
+            }
+            position += velocity * dt
+            clock += dt
+            let pace = abs(velocity) / sampleRate
+            // A needle on a still record is silent.
+            var wanted = gainTarget * s.trim * Float(min(1, pace / 0.12))
+            if now.held {
+                switch now.cut {
+                case .off: break
+                case .stab: if velocity < 0 { wanted = 0 }
+                case .chop: if (clock * chop).truncatingRemainder(dividingBy: 1) > 0.55 { wanted = 0 }
+                }
+            }
+            gain += (wanted - gain) * 0.012
+            let base = position.rounded(.down)
+            let f = Float(position - base)
+            var k = Int(base) % n; if k < 0 { k += n }
+            let a = k == 0 ? n - 1 : k - 1, c = k + 1 == n ? 0 : k + 1, d = c + 1 == n ? 0 : c + 1
+            let x = gain * cubic(l[a], l[k], l[c], l[d], f), y = gain * cubic(r[a], r[k], r[c], r[d], f)
+            if jumped { clickL = lastL - x; clickR = lastR - y; jumped = false }   // glide over the seam
+            lastL = x + clickL; lastR = y + clickR
+            clickL *= 0.985; clickR *= 0.985
+            outL[i] = lastL; outR[i] = lastR
         }
     }
 }

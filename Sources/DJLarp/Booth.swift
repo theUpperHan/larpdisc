@@ -37,12 +37,12 @@ final class Booth: ObservableObject {
 
     func start() {
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
-        let decks = self.decks
+        let decks = self.decks, master = Master()
         let node = AVAudioSourceNode(format: format) { _, _, count, list in
             let out = UnsafeMutableAudioBufferListPointer(list)
             guard out.count == 2, let l = out[0].mData?.assumingMemoryBound(to: Float.self),
                   let r = out[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
-            Booth.mix(decks, Int(count), l, r)
+            master.render(decks, Int(count), l, r)
             return noErr
         }
         engine.attach(node)
@@ -64,12 +64,6 @@ final class Booth: ObservableObject {
             (self?.key(e) ?? false) ? nil : e
         }
         hype.say("I am a real DJ.", name: "I AM A REAL DJ") { [weak self] in self?.crate.append($0) }
-    }
-
-    static func mix(_ decks: [Deck], _ n: Int, _ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>) {
-        l.update(repeating: 0, count: n); r.update(repeating: 0, count: n)
-        for d in decks { d.render(n, l, r) }
-        for i in 0..<n { l[i] = tanh(l[i]); r[i] = tanh(r[i]) }
     }
 
     private func startAudio() {
