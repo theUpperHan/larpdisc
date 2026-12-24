@@ -81,6 +81,61 @@ struct Echo {
     }
 }
 
+/// Changes tempo without changing pitch. Plays the track at its own speed and, when that drifts
+/// from where the record really is, hops to a nearby spot where the waveform looks the same.
+struct KeyLock {
+    private var at = 0, old = 0, fade = 0, since = 0
+    private(set) var hops = 0
+    private let fadeLength = 480, drift = 300.0, reach = 560
+
+    mutating func start(at position: Double) { at = Int(position.rounded()); fade = 0; since = 0 }
+
+    @inline(__always) private func wrap(_ i: Int, _ n: Int) -> Int { let k = i % n; return k < 0 ? k + n : k }
+
+    @inline(__always) mutating func next(_ position: Double, _ l: UnsafeBufferPointer<Float>, _ r: UnsafeBufferPointer<Float>) -> (Float, Float) {
+        let n = l.count
+        if fade == 0, since > 700 {
+            let gap = Double(at) - position
+            if abs(gap) > drift { hop(to: Int(position - (gap > 0 ? drift : -drift)), l, r) }
+        }
+        since += 1
+        let a = wrap(at, n)
+        var x = l[a], y = r[a]
+        at += 1
+        if fade > 0 {
+            let t = Float(fade) / Float(fadeLength), b = wrap(old, n)
+            let mix = t * t * (3 - 2 * t)
+            x += (l[b] - x) * mix; y += (r[b] - y) * mix
+            old += 1; fade -= 1
+        }
+        return (x, y)
+    }
+
+    /// Finds the best match for what would have played next.
+    private mutating func hop(to aim: Int, _ l: UnsafeBufferPointer<Float>, _ r: UnsafeBufferPointer<Float>) {
+        let n = l.count
+        guard n > 4_000 else { at = aim; return }
+        func likeness(_ start: Int, _ step: Int) -> Float {
+            var dot: Float = 0, power: Float = 1e-6
+            var i = wrap(start, n), j = wrap(at, n)
+            for _ in stride(from: 0, to: 1_200, by: step) {
+                let a = l[i] + r[i], b = l[j] + r[j]
+                dot += a * b; power += a * a
+                i += step; if i >= n { i -= n }
+                j += step; if j >= n { j -= n }
+            }
+            return dot / power.squareRoot() * (1 - 0.1 * Float(abs(start - aim)) / Float(reach))   // nearer is better
+        }
+        var best = (-Float.infinity, aim)
+        for d in stride(from: -reach, through: reach, by: 6) {
+            let v = likeness(aim + d, 6); if v > best.0 { best = (v, aim + d) }
+        }
+        let rough = best.1; best.0 = -.infinity
+        for d in -5...5 { let v = likeness(rough + d, 2); if v > best.0 { best = (v, rough + d) } }
+        old = at; at = best.1; fade = fadeLength; since = 0; hops += 1
+    }
+}
+
 /// Sums the decks and keeps the result under full scale without colouring quiet parts.
 final class Master {
     private var gain: Float = 1

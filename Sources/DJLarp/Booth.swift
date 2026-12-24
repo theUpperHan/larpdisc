@@ -345,6 +345,8 @@ final class Booth: ObservableObject {
             7: { self.nextCut(0) }, 47: { self.nextCut(1) },                               // X .
             17: { self.decks[0].setSlip(!self.decks[0].view.slip) },                       // T
             16: { self.decks[1].setSlip(!self.decks[1].view.slip) },                       // Y
+            5: { self.decks[0].setKeyLock(!self.decks[0].view.keyLock) },                  // G
+            4: { self.decks[1].setKeyLock(!self.decks[1].view.keyLock) },                  // H
             11: { self.toggleAutoSync() },                                                 // B
             9: { self.sharp.toggle() },                                                    // V
             1: { self.swapped.toggle(); self.clearTouches() },                             // S

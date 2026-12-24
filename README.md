@@ -45,6 +45,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 | Pads (empty: set it, Shift: clear) | 1–4 | 7–0 |
 | Next record | 5 | 6 |
 | Loop (Shift: halve it) | D | K |
+| Key lock | G | H |
 | Slip | T | Y |
 | Cut mode | X | `.` |
 | Echo (hold) | C | M |
@@ -52,6 +53,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 **← →** crossfader, **↓** centre, **V** sharp or smooth curve, **B** auto sync, **S** swap trackpads.
 
+- **Key lock** changes tempo without changing pitch. On by default, and it steps aside the moment you touch the record. Turn it off for the real turntable pitch bend.
 - **Slip** keeps the track running underneath while you scratch. Let go and it carries on from where it would have been.
 - **Cut mode** works the fader while your hand is on the record. STAB mutes the pull back, CHOP gates in sixteenths.
 - **Pads** land on the same part of the beat, so jumping around never trips the groove.
