@@ -1,4 +1,4 @@
-// Draws the DJ LARP icons. Run icon/make.sh to rebuild the .icns files.
+// Draws the LarpDisc icons. Run icon/make.sh to rebuild the .icns files.
 import AppKit
 import SwiftUI
 
@@ -44,10 +44,10 @@ func art(_ c: CGContext) {
     let t = CGFloat(i) / 9
     fill(c, squircle(356 - 324 * t, 5 - 3 * min(1, t * 1.25)), i % 2 == 0 ? groove : field)
   }
-  let dj = word("DJ", CGRect(x: 182, y: 182, width: 660, height: 660))
-  let larp = word("LARP", CGRect(x: 130, y: 400, width: 764, height: 330))
-  fill(c, dj, title); fill(c, larp, accent)
-  within(c, dj) { fill(c, larp, field) }
+  let disc = word("DISC", CGRect(x: 180, y: 488, width: 664, height: 366))
+  let larp = word("LARP", CGRect(x: 180, y: 170, width: 664, height: 366))
+  fill(c, disc, title); fill(c, larp, accent)
+  within(c, disc) { fill(c, larp, field) }
 }
 
 /// Rows of text as pixels. Small sizes are drawn by hand so they stay sharp.
@@ -62,13 +62,23 @@ let larp7 = ["##....###..####..####.",
              "##...##.##.##.##.##...",
              "####.##.##.##.##.##...",
              "####.##.##.##.##.##..."]
-let dj16 = ["####....##",
-            "##.##...##",
-            "##.##...##",
-            "##.##...##",
-            "##.##...##",
-            "##.##.#.##",
-            "####..###."]
+let disc7 = ["#####..##..#####.#####",
+             "##.##..##..##....##...",
+             "##.##..##..##....##...",
+             "##.##..##..#####.##...",
+             "##.##..##.....##.##...",
+             "##.##..##.....##.##...",
+             "####...##..#####.#####"]
+let disc16 = ["...####...",
+              ".######+#.",
+              ".#####+++.",
+              "#####++###",
+              "####..####",
+              "####..####",
+              "##########",
+              ".########.",
+              ".########.",
+              "...####..."]
 
 func render(_ px: Int, document: Bool) -> CGImage {
   let c = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -95,16 +105,14 @@ func render(_ px: Int, document: Bool) -> CGImage {
   }
   c.addPath(shape); c.clip(); fill(c, shape, field)
 
-  if px <= 16 { // two letters, and a bar where LARP goes
+  if px <= 16 { // no room for words: just a disc and a needle
     let y = document ? 5 : 3
-    pixels(c, dj16, x: 3, y: y, title)
-    c.setFillColor(accent); c.fill(CGRect(x: 3, y: y + 8, width: 10, height: 2))
-  } else if px <= 32 { // LARP on a band that flips the DJ behind it
-    let y: CGFloat = document ? 9 : 5
-    let dj = word("DJ", CGRect(x: 6, y: y, width: 20, height: 22))
-    let band = CGPath(rect: CGRect(x: 0, y: y + 7, width: 32, height: 9), transform: nil)
-    fill(c, dj, title); fill(c, band, accent)
-    pixels(c, larp7, x: 5, y: Int(y) + 8, field)
+    pixels(c, disc16, x: 3, y: y, title)
+    pixels(c, disc16.map { $0.replacingOccurrences(of: "#", with: ".").replacingOccurrences(of: "+", with: "#") }, x: 3, y: y, accent)
+  } else if px <= 32 { // both words, stacked
+    let y = document ? 13 : 8
+    pixels(c, larp7, x: 5, y: y, accent)
+    pixels(c, disc7, x: 5, y: y + 8, title)
   } else {
     c.saveGState(); c.scaleBy(x: k, y: k)
     if document { c.translateBy(x: 512, y: 560); c.scaleBy(x: 0.8, y: 0.8); c.translateBy(x: -512, y: -512) }
