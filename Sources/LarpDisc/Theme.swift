@@ -107,6 +107,7 @@ struct Theme {
         Setting(path: "keys.gap", kind: .number(0...20), label: "Key gap"),
         Setting(path: "keys.scale", kind: .number(0.4...2), label: "Key text size"),
         Setting(path: "keys.quiet", kind: .flag, label: "No boxes on the last row"),
+        Setting(path: "keys.icons", kind: .flag, label: "Play as a symbol"),
         Setting(path: "keys.hints", kind: .flag, label: "Show shortcuts"),
         Setting(path: "meters.style", kind: .choice(["bars", "knobs", "text"]), label: "EQ style"),
         Setting(path: "fader.style", kind: .choice(["split", "line", "handle"]), label: "Fader style"),

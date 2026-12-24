@@ -86,6 +86,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `keys.align` | `left` or `center` |
 | `keys.slant` | 0 to 45 degrees |
 | `keys.radius`, `keys.gap`, `keys.scale` | Corners, space, text size |
+| `keys.icons` | Play and pause as symbols instead of words |
 | `keys.quiet` | No boxes on the last row until a key is lit |
 | `keys.hints` | Show the keyboard shortcuts |
 | `keys.labels` | Rename keys: `{ "echo": "WOOO" }` |

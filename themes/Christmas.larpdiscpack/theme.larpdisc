@@ -5,7 +5,7 @@
   "base": "hands",
   // The look and the sounds travel together in this folder.
   "colors": {
-    "background": "#c8102e", "text": "#ffffff", "line": "#ffffff",
+    "background": "#c8102e", "text": "#ffffff", "line": "#ffffffa6",
     "a": "#c8102e", "b": "#c8102e", "onA": "#ffffff", "onB": "#ffffff", "litA": "#ffffff", "litB": "#ffffff",
     "record": "#0a5c36", "needle": "#ffffff",
     "key": "#0a5c36", "keyText": "#ffffff", "accent": "#ffffff"
@@ -14,6 +14,7 @@
     // Script for the two titles. The name in the corner stays plain, and so do the controls.
     "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "width": "standard", "letters": "title", "spacing": 0 }
   },
+  "title": { "size": 62 },
 
   // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
   "records": [

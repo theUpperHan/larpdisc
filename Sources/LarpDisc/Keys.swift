@@ -18,7 +18,7 @@ extension Booth {
         case "sync": return KeyInfo(title: "Sync", hint: h("E", "I"), on: follower == i && decks.allSatisfy { $0.view.sound?.beat != nil }, press: { self.toggleSync(i) })
         case "pad1", "pad2", "pad3", "pad4":
             let k = Int(name.suffix(1))! - 1
-            var title = v.pads[k] == nil ? "Set" : "Pad"
+            var title = v.pads[k].map { t in String(format: "%d:%02d", Int(max(0, t)) / 60, Int(max(0, t)) % 60) } ?? "Set"      // a spot in the song says when it is
             if let at = v.pads[k], let s = v.sound, k < s.padNames.count, abs(s.cues[k] - at) < 0.001 { title = s.padNames[k] == s.padNames[k].uppercased() ? s.padNames[k].capitalized : s.padNames[k] }
             let near = v.pads[k].map { p in v.playing && v.position >= p - 0.05 && !v.pads.compactMap { $0 }.contains { $0 > p && $0 <= v.position } } ?? false
             return KeyInfo(title: title, hint: i == 0 ? "\(k + 1)" : ["7", "8", "9", "0"][k], on: near, press: { self.pad(i, k) }, extra: v.sound.map { !$0.parts.isEmpty } ?? false ? ("Put another sound here…", { self.choosePad(i, k) }) : ("Clear", { deck.clearPad(k) }))
@@ -109,8 +109,8 @@ struct KeyGroup: View {
 struct KeyMark: View {
     let text: Text
     var body: some View {
-        text.fixedSize().padding(.horizontal, 5).padding(.vertical, 0.5).frame(minWidth: 19)
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.2).opacity(0.55))
+        text.fixedSize().opacity(0.8).padding(.horizontal, 5).padding(.vertical, 1).frame(minWidth: 18)
+            .background(RoundedRectangle(cornerRadius: 4.5).opacity(0.17))
     }
 }
 
@@ -132,7 +132,8 @@ struct KeyCap: View {
         let plain = style == "text", outline = style == "outline"
         let ink = info.on ? (plain ? lit : onTint) : (own ?? theme.color(bare ? "text" : "keyText"))
         let big = min(size.height * (plain ? 0.86 : bare ? 0.6 : 0.36), (size.width - lean) * 0.26, 30 * scale) * theme.n("keys.scale")
-        let label = theme.body.text(title, max(10, big)), hints = theme.f("keys.hints") && !info.hint.isEmpty
+        let symbol = name == "play" && theme.f("keys.icons") && theme.labels[name] == nil
+        let label = symbol ? Text(Image(systemName: info.title == "Pause" ? "pause.fill" : "play.fill")).font(.system(size: max(10, big))) : theme.body.text(title, max(10, big)), hints = theme.f("keys.hints") && !info.hint.isEmpty
         let hint = theme.body.text(info.hint, max(9.5, min(13 * scale, big * 0.62)))
         ZStack {
             if !plain {
@@ -162,6 +163,6 @@ struct KeyCap: View {
         .foregroundStyle(ink)
         .frame(width: max(1, size.width), height: max(1, size.height))
         .contentShape(shape)
-        .help(explained[name] ?? "")
+        .help(explained[name] ?? "").accessibilityLabel(title)
     }
 }

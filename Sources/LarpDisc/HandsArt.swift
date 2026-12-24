@@ -88,9 +88,10 @@ struct HandsArt: View {
             c.draw(t, at: CGPoint(x: right ? edge : edge - wide, y: bottom - CGFloat(words.count - 1 - k) * line - final * 0.5), anchor: .leading)
         }
         guard let b = s.beat else { return }
-        let tempo = c.resolve(theme.wordmark.text(String(format: "%.1f", b.bpm * decks[i].tempo), theme.n("bpm.size") * scale).monospacedDigit().foregroundStyle(theme.color("needle")))
+        let tempo = c.resolve(theme.body.text(String(format: "%.1f", b.bpm * decks[i].tempo), theme.n("bpm.size") * scale).monospacedDigit().foregroundStyle(theme.color("needle")))
         let tall = tempo.measure(in: big).height, at = CGPoint(x: edge, y: room.minY + 18 * scale)
         c.draw(tempo, at: at, anchor: right ? .topLeading : .topTrailing)
-        c.draw(theme.body.text(String(format: "%+.1f%%", (decks[i].tempo - 1) * 100), 14 * scale).monospacedDigit().foregroundStyle(theme.color("needle")), at: CGPoint(x: edge, y: at.y + tall * 0.95), anchor: right ? .topLeading : .topTrailing)
+        guard abs(decks[i].tempo - 1) > 0.0005 else { return }
+        c.draw(theme.body.text(String(format: "%+.1f%%", (decks[i].tempo - 1) * 100), 13 * scale).monospacedDigit().foregroundStyle(theme.color("needle").opacity(0.6)), at: CGPoint(x: edge, y: at.y + tall * 0.95), anchor: right ? .topLeading : .topTrailing)
     }
 }

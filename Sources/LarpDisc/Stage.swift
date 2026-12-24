@@ -53,7 +53,7 @@ struct Stage: View {
         case "hint": words(hint, slot, size, scale, theme)
         case "rank":
             let n = decks[0].reversals + decks[1].reversals
-            words("\(Rank.all[Rank.current(n)].1), \(n) scratches", slot, size, scale, theme)
+            words("\(Rank.all[Rank.current(n)].1) · \(n)", slot, size, scale, theme)
         case "live": KeyLike(theme: theme, info: booth.key("live", deck: 0, themes: themes), slot: slot, size: size, scale: scale)
         case "closeupA", "closeupB": CloseUp(theme: theme, view: decks[i], color: tint, now: now)
         case "overviewA", "overviewB": Overview(theme: theme, deck: booth.decks[i], view: decks[i], tint: tint, now: now)
@@ -85,7 +85,7 @@ struct Stage: View {
     private var hint: String {
         if booth.live, booth.lesson < Booth.lessons.count { return "\(booth.lesson + 1)/\(Booth.lessons.count)  \(Booth.lessons[booth.lesson])" }
         if let m = booth.message { return m }
-        return booth.padCount == 0 ? "No trackpad found" : booth.padCount == 1 && !booth.live ? "1 trackpad: left half, right half" : booth.syncStatus
+        return booth.padCount == 0 ? "No trackpad found" : booth.padCount == 1 && !booth.live ? "1 trackpad, split in half" : booth.syncStatus
     }
 
     private func crate(_ i: Int, _ d: Deck.View, _ slot: Slot, _ size: CGSize, _ scale: CGFloat, _ theme: Theme) -> some View {

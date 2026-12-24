@@ -4,35 +4,38 @@
   "author": "LarpDisc",
   // Two black trackpads on a white table. Touch one and the arm draws what your hand does.
   "colors": {
-    "background": "#e8f2ea", "text": "#0f100f", "line": "#0f100f",
+    "background": "#e8f2ea", "text": "#0f100f", "line": "#0f100f8c",
     "a": "#ff4300", "b": "#ff4300", "onA": "#e8f2ea", "onB": "#e8f2ea", "litA": "#ff4300", "litB": "#ff4300",
     "record": "#0f100f", "needle": "#e8f2ea",
     "key": "#0f100f", "keyText": "#e8f2ea", "accent": "#ff4300"
   },
   "fonts": {
-    "display": { "family": "system", "chinese": "Hiragino Sans GB", "weight": "black", "width": "condensed", "letters": "title", "spacing": -0.02 },
-    "wordmark": { "family": "system", "weight": "black", "width": "compressed", "spacing": -0.02 }
+    "display": { "family": "system", "chinese": "Hiragino Sans GB", "weight": "bold", "width": "standard", "letters": "title", "spacing": -0.05 },
+    "body": { "weight": "semibold", "spacing": -0.05 },
+    "wordmark": { "family": "system", "weight": "black", "width": "compressed", "spacing": -0.03 }
   },
   "stage": { "scene": "hands", "beats": false },
-  "title": { "size": 150, "lines": 2 },
-  "bpm": { "size": 46 },
-  "keys": { "style": "block", "align": "center", "radius": 18, "gap": 8, "scale": 1.1, "hints": true, "quiet": true },
+  "title": { "size": 42, "lines": 2 },
+  "bpm": { "size": 26 },
+  "keys": { "style": "block", "align": "center", "radius": 18, "gap": 8, "scale": 0.74, "hints": true, "quiet": true, "icons": true, "labels": { "autosync": "Auto" } },
   "meters": { "style": "bars" },
   "fader": { "style": "handle" },
   "rows": {
-    "keysMix": [["autosync:1.3", "curve", "record:0.9"]],
+    "keysMix": [["autosync", "curve", "record"]],
     "keysA": [["play:2:1.3", "cue:1:1.3", "sync:1:1.3"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.9", "key:1:0.9", "slip:1:0.9", "cut:1:0.9", "echo:1:0.9"]],
     "keysB": [["play:2:1.3", "cue:1:1.3", "sync:1:1.3"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.9", "key:1:0.9", "slip:1:0.9", "cut:1:0.9", "echo:1:0.9"]]
   },
   "layout": {
     "stage": [0, 48, 1280, 470],
-    "wordmark": { "frame": [84, 6, 150, 36], "size": 24 },
-    "live": { "frame": [1110, 8, 150, 32], "size": 15 },
+    "wordmark": { "frame": [84, 6, 150, 36], "size": 20 },
+    "hint": { "frame": [260, 8, 400, 32], "size": 13, "color": "line" },
+    "rank": { "frame": [780, 8, 310, 32], "size": 13, "align": "right", "color": "line" },
+    "live": { "frame": [1150, 9, 110, 30], "size": 13 },
     "closeupA": [0, 512, 1280, 42], "closeupB": [0, 558, 1280, 42],
     "keysA": [20, 614, 470, 206], "keysB": [790, 614, 470, 206],
     "keysMix": [510, 612, 260, 50], "eqA": [512, 670, 122, 94], "eqB": [646, 670, 122, 94], "fader": [510, 772, 260, 44],
-    "crateA": { "frame": [24, 826, 150, 26], "size": 13 }, "tempoA": [180, 826, 310, 26],
+    "crateA": { "frame": [24, 826, 150, 26], "size": 12 }, "tempoA": [180, 826, 310, 26],
     "overviewA": [510, 827, 126, 24], "overviewB": [644, 827, 126, 24],
-    "tempoB": [790, 826, 310, 26], "crateB": { "frame": [1110, 826, 150, 26], "size": 13, "align": "right" }
+    "tempoB": [790, 826, 310, 26], "crateB": { "frame": [1110, 826, 150, 26], "size": 12, "align": "right" }
   }
 }

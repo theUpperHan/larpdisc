@@ -18,7 +18,7 @@
   "title": { "size": 212, "lines": 2, "angle": 0, "align": "left", "x": 0.025, "y": 0.02, "color": "on", "knockout": true, "misprint": 0, "snow": 0, "flourish": false },
   "wordmark": { "text": "LARPDISC" },
   "bpm": { "size": 58, "corner": "topRight" },
-  "keys": { "style": "cell", "flow": "rows", "align": "left", "slant": 0, "radius": 0, "gap": 0, "scale": 1, "hints": true, "quiet": false },
+  "keys": { "style": "cell", "flow": "rows", "align": "left", "slant": 0, "radius": 0, "gap": 0, "scale": 1, "hints": true, "quiet": false, "icons": false },
   "meters": { "style": "bars" },
   "fader": { "style": "split" },
   "closeup": { "bar": 6, "space": 4 },
