@@ -111,8 +111,8 @@ enum Export {
             } catch { print("failed", url.path, error.localizedDescription) }
         }
         hype.say(Jingle.shouts) { said in
-            print("voices:", said.map { "\($0.name) \(String(format: "%.1fs", $0.seconds))" })
-            save(Jingle.rage(voices: Jingle.shouts.map { s in said.first { $0.name == s }?.left ?? [] }), "jingle-rage")
+            print("voices:", said.map { $0.map { "\($0.name) \(String(format: "%.1fs", $0.seconds))" } ?? "missing" })
+            save(Jingle.rage(voices: said.map { $0?.left ?? [] }), "jingle-rage")
             save(Jingle.record(), "jingle-bap")
             exit(0)
         }

@@ -79,20 +79,19 @@ final class Booth: ObservableObject {
             let jingle = Jingle.record()
             DispatchQueue.main.async { self?.crate.append(jingle) }
         }
-        hype.say(Jingle.shouts + ["Ho! Ho! Ho!", "Merry Larpmas!", "Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."]) { [weak self] said in
-            self?.fillCrate(said)
-        }
+        hype.say(Jingle.shouts + Booth.english.map { ($0, "") }) { [weak self] said in self?.fillCrate(said) }
     }
+    private static let english = ["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ.", "Ho! Ho! Ho!", "Merry Larpmas!"]
 
     /// Records made from the Mac's own voice, once it has finished talking.
-    private func fillCrate(_ said: [Sound]) {
-        func line(_ s: String, _ name: String) -> Sound? { said.first { $0.name == s }.map { Sound(name: name, left: $0.left) } }
-        let hype = ["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."].compactMap { line($0, $0) }
+    private func fillCrate(_ said: [Sound?]) {
+        func line(_ n: Int, _ name: String) -> Sound? { said[n].map { Sound(name: name, left: $0.left) } }
+        let e = Jingle.shouts.count, hype = (0..<4).compactMap { line(e + $0, Booth.english[$0]) }
         if !hype.isEmpty { crate.append(Sounds.kit("HYPE KIT", hype)) }
-        crate.append(Sounds.kit("SLEIGH KIT", [Jingle.sleighBells(), Jingle.chime(), line("Ho! Ho! Ho!", "HO HO"), line("Merry Larpmas!", "LARPMAS")].compactMap { $0 }))
-        let meng = Sounds.kit("猛的 KIT", [line(Jingle.shouts[4], "猛的"), line(Jingle.shouts[3], "走你"), line(Jingle.shouts[2], "已读不回"), Jingle.sleighBells()].compactMap { $0 })
+        crate.append(Sounds.kit("SLEIGH KIT", [Jingle.sleighBells(), Jingle.chime(), line(e + 4, "HO HO"), line(e + 5, "LARPMAS")].compactMap { $0 }))
+        let meng = Sounds.kit("猛的 KIT", [line(7, "猛的"), line(6, "走你"), line(8, "所有的道路"), line(11, "哈哈哈哈")].compactMap { $0 })
         crate.append(meng)
-        let voices = Jingle.shouts.map { s in said.first { $0.name == s }?.left ?? [] }
+        let voices = (0..<e).map { said[$0]?.left ?? [] }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let rage = Jingle.rage(voices: voices)
             DispatchQueue.main.async {

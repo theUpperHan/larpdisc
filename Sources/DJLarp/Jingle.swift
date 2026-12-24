@@ -141,137 +141,236 @@ enum Jingle {
 
     // MARK: The other one
 
-    /// The lines, as a phone would translate them. The Mac reads them.
-    static let shouts = ["叮当铃铛，叮当铃铛，叮当，所有的道路。", "一匹马，敞开的雪橇，没有安全带。", "圣诞老人，已读不回。", "走你！", "猛的！"]
+    /// The carol, as a phone would translate it, and who on the Mac reads it.
+    static let shouts: [(text: String, voice: String)] = [
+        ("叮当铃铛，叮当铃铛，叮当，所有的道路。", "Tingting"),             // 0  jingle all the way
+        ("哦，什么乐趣，它是去骑，在一匹马，打开雪橇里。", "Tingting"),       // 1  oh what fun it is to ride
+        ("笑，所有的道路。哈。哈。哈。", "Grandpa"),                         // 2  laughing all the way
+        ("圣诞老人，已读不回。", "Tingting"),                                // 3
+        ("驯鹿，没有驾照。", "Grandma"),                                     // 4
+        ("猛的！", "Tingting"), ("走你！", "Tingting"),                      // 5 6
+        ("猛的！", "Rocko"), ("所有的道路！", "Rocko"),                      // 7 8
+        ("嘿！", "Grandpa"), ("叮当！", "Grandma"), ("哈哈哈哈哈！", "Rocko"), // 9 10 11
+    ]
 
-    /// Same tune at 160, screamed by a broken synth. Rage first, jerk drums second.
+    static let rageBars = 68
+    static let rageDrops = [8, 32, 52]        // bars
+
+    /// Same tune at 160, screamed by a broken synth: rage, then jerk, then four kicks to the bar until it falls over.
     /// Counted at 80, so its claps land on two and four next to everything else.
     static func rage(voices: [[Float]]) -> Sound {
-        let spb = 60.0 / 160, bars = 48, total = Int((Double(bars) * 4 * spb * sampleRate).rounded())
-        var l = [Float](repeating: 0, count: total), r = l, bassBus = l, synthL = l, synthR = l, seed: UInt32 = 666
+        let spb = 60.0 / 160, total = Int((Double(rageBars) * 4 * spb * sampleRate).rounded())
+        let empty = [Float](repeating: 0, count: total)
+        var drumL = empty, drumR = empty, bass = empty, synthL = empty, synthR = empty, softL = empty, softR = empty, voxL = empty, voxR = empty, none = empty
+        var seed: UInt32 = 666
         func noise() -> Float { seed = seed &* 1_664_525 &+ 1_013_904_223; return Float(seed >> 8) / Float(1 << 23) - 1 }
         func add(_ a: inout [Float], _ b: inout [Float], _ beat: Double, _ seconds: Double, _ gl: Float, _ gr: Float, _ f: (Double) -> Float) {
             let start = Int(beat * spb * sampleRate)
-            for i in 0..<Int(seconds * sampleRate) { let x = f(Double(i) / sampleRate), k = (start + i) % total; a[k] += x * gl; b[k] += x * gr }
+            for i in 0..<Int(seconds * sampleRate) where start + i < total { let x = f(Double(i) / sampleRate); a[start + i] += x * gl; b[start + i] += x * gr }
         }
         func saw(_ p: Double) -> Double { 2 * (p - p.rounded(.down)) - 1 }
-        // Bars: 0-7 build, 8-23 rage, 24-31 break, 32-47 jerk.
-        func heavy(_ bar: Int) -> Bool { (8..<24).contains(bar) || bar >= 32 }
-        let tune = melody.filter { $0.at < 64 }
+        let tune = melody.filter { $0.at < 64 }, drops = rageDrops.map { Double($0) * 4 }
+        // Everything stops before each drop. One shout, then a moment of nothing at all. That hole is what makes it land.
+        let holes = [(29.0, 32.0), (124, 128), (205, 208), (62, 64), (158, 160), (238, 240)]
+        func silent(_ beat: Double) -> Bool { holes.contains { beat >= $0.0 - 0.01 && beat < $0.1 - 0.01 } }
 
-        // The scream: detuned saws and a fifth, playing the actual melody.
-        for (from, length) in [(0, 32.0), (32, 64.0), (96, 32.0), (128, 64.0)] {
-            let loud = from == 32 || from == 128
+        // MARK: The build. Thin, narrow, no low end, and it keeps promising.
+        for (from, length, late) in [(0.0, 29.0, 0.0), (96, 28, 0), (192, 13, 16)] {
             for n in tune where n.at < length {
-                let f = hz(Double(semitones(n.step))), hold = n.length * spb, rise = (n.at / 32), gain: Float = loud ? 0.30 : 0.13
-                var low = 0.0, lowR = 0.0
-                let open = loud ? 0.75 : 0.03 + 0.25 * rise * rise       // the filter opens through the build
-                let from = Double(from)
-                add(&synthL, &synthR, from + n.at, hold, gain, gain) { t in
-                    let wob = 1 + 0.004 * sin(2 * .pi * 6 * t)
-                    var x = saw(f * wob * t) + saw(f * 1.009 * t) + saw(f * 0.991 * t)
-                    x += 0.8 * saw(f * 0.5017 * t) + 0.5 * saw(f * 1.4983 * t)
-                    low += (x - low) * open; lowR += (low - lowR) * open
-                    let edge: Double = min(1, t * 400) * min(1, max(0, (hold - t) * 120))
-                    return Float(tanh(lowR * 1.8) * edge)
-                }
-            }
-        }
-        // Bells, so nobody forgets what this is.
-        for (from, length) in [(0.0, 32.0), (96, 32), (128, 64)] {
-            for n in tune where n.at < length {
-                let f = hz(Double(semitones(n.step)) + 12)
-                add(&l, &r, from + n.at, 0.7, 0.22, 0.22) { t in
-                    let w: Double = 2 * .pi * f * t
+                let f = hz(Double(semitones(n.step))), hold = n.length * spb, rise = (n.at + late) / 32
+                add(&softL, &softR, from + n.at, min(0.8, hold + 0.3), 0.30, 0.30) { t in
+                    let w: Double = 2 * .pi * f * 2 * t
                     return Float((sin(w) + 0.4 * sin(w * 2.76) * exp(-t * 6)) * exp(-t * 5) * min(1, t * 700))
                 }
+                var low = 0.0; let open = 0.02 + 0.3 * rise * rise
+                add(&softL, &softR, from + n.at, hold, 0.10, 0.10) { t in
+                    let x = saw(f * t) + saw(f * 1.006 * t); low += (x - low) * open
+                    return Float(low * min(1, t * 300) * min(1, max(0, (hold - t) * 100)))
+                }
             }
         }
+        for d in drops {
+            let from = max(d - 16, d == drops[2] ? 192 : 0), end = d == drops[1] ? d - 4 : d - 3, seconds = (end - from) * spb; var lp: Float = 0, slow: Float = 0
+            add(&softL, &softR, from, seconds, 0.20, 0.20) { t in
+                let k = t / seconds; lp += (noise() - lp) * Float(0.05 + 0.7 * k * k); slow += (lp - slow) * 0.05
+                return (lp - slow) * Float(k * k)
+            }
+            // Snare roll: eighths, sixteenths, thirty-seconds, climbing in pitch.
+            var b = end - 8, k = 0
+            while b < end - 0.01 {
+                let left = end - b, step = left > 4 ? 0.5 : left > 2 ? 0.25 : 0.125, up = 1 + (8 - left) / 9; var last: Float = 0
+                let g = Float(0.08 + 0.022 * (8 - left))
+                add(&softL, &softR, b, 0.09, g, g) { t in let n = noise(), hp = n - last * 0.8; last = n; return hp * Float(exp(-t * 34)) + Float(0.5 * sin(2 * .pi * 210 * up * t) * exp(-t * 30)) }
+                b += step; k += 1
+            }
+        }
+
+        // MARK: The drops
+        func section(_ bar: Int) -> Int? { (8..<24).contains(bar) ? 0 : (32..<48).contains(bar) ? 1 : bar >= 52 ? 2 : nil }
+        for (which, d) in drops.enumerated() {
+            for n in tune where !silent(d + n.at) {
+                let f = hz(Double(semitones(n.step))), hold = n.length * spb, hot = which == 2
+                // A different stack of saws in each ear. Long notes get chopped so they never just sit there.
+                func scream(_ detune: [Double]) -> (Double) -> Float {
+                    var low = 0.0
+                    return { t in
+                        var x = 0.0
+                        for k in detune { x += saw(f * k * t + k * 7) }
+                        x += 0.9 * saw(f * 0.5 * detune[0] * t) + 0.55 * saw(f * 1.4983 * detune[1] * t) + (hot ? 0.6 * saw(f * 2 * detune[2] * t) : 0)
+                        low += (x - low) * 0.8
+                        let beat = t / spb, gate = n.length >= 2 ? ((beat * 2).truncatingRemainder(dividingBy: 1) < 0.6 ? 1.0 : 0.25) : 1
+                        return Float(tanh(low * 1.5) * gate * min(1, t * 500) * min(1, max(0, (hold - t) * 120)))
+                    }
+                }
+                add(&synthL, &none, d + n.at, hold, 0.55, 0, scream([1, 1.011, 0.988, 1.021]))
+                add(&synthR, &none, d + n.at, hold, 0.55, 0, scream([1.002, 0.991, 1.014, 0.979]))
+            }
+            // Impact: a falling boom, a wall of noise and one enormous chord.
+            add(&drumL, &drumR, d, 1.3, 0.9, 0.9) { t in Float(tanh(3 * sin(2 * .pi * (38 * t + 11 * (1 - exp(-t * 9))))) * exp(-t * 2.4)) }
+            var a: Float = 0, b: Float = 0
+            add(&drumL, &none, d, 2.2, 0.55, 0) { t in let n = noise(), hp = n - a; a = n; return hp * Float(exp(-t * 2.2)) }
+            add(&drumR, &none, d, 2.2, 0.55, 0) { t in let n = noise(), hp = n - b; b = n; return hp * Float(exp(-t * 2.2)) }
+            for (k, s) in [-15.0, -8, -3, 0, 4, 9].enumerated() {
+                let f = hz(s)
+                add(&synthL, &synthR, d, 0.5, k % 2 == 0 ? 0.34 : 0.12, k % 2 == 0 ? 0.12 : 0.34) { t in Float((saw(f * t) + saw(f * 1.008 * t)) * exp(-t * 5) * min(1, t * 900)) }
+            }
+        }
+
         let roots: [Double] = [-15, -15, -19, -12, -19, -12, -22, -17, -15, -15, -19, -12, -19, -12, -17, -15]
         var kicks: [Double] = []
-        for bar in 0..<bars where heavy(bar) {
-            let at = Double(bar) * 4, jerk = bar >= 32, root = roots[(bar - 8) % 16 < 0 ? 0 : (jerk ? bar - 32 : bar - 8) % 16]
-            // 808 straight into the red
-            let line: [(Double, Double, Double)] = jerk ? [(0, 0.7, 0), (0.75, 0.5, 0), (1.5, 0.9, 0), (2.75, 0.5, 12), (3.25, 0.7, 0)] : [(0, 1.4, 0), (1.5, 1.2, 0), (2.75, 0.4, 12), (3.25, 0.7, 0)]
-            for (b, len, up) in line {
-                let f = hz(root + up - 12), hold = len * spb
-                add(&bassBus, &synthL, at + b, hold, 1, 0) { t in
-                    let phase = f * t + f * 1.2 / 40 * (1 - exp(-t * 40))
-                    return Float(tanh(7 * sin(2 * .pi * phase) * exp(-t * 0.9)) * min(1, t * 600) * min(1, max(0, (hold - t) * 80)))
-                }
-            }
-            let kick: [Double] = jerk ? (bar % 2 == 0 ? [0, 0.75, 1.5, 3.25] : [0, 0.75, 2.75, 3.25, 3.5]) : (bar % 2 == 0 ? [0, 1.5, 3.25] : [0, 0.75, 2.75])
-            for b in kick {
-                kicks.append(at + b)
-                add(&l, &r, at + b, 0.26, 1.0, 1.0) { t in Float(tanh(2.5 * sin(2 * .pi * (50 * t + 7 * (1 - exp(-t * 38)))) * exp(-t * 11))) }
-            }
-            // One big clap on three. Jerk adds the stumbling ones.
-            let claps: [(Double, Float)] = jerk ? [(2, 1.1), (0.5, 0.28), (1.25, 0.34), (3.0, 0.28), (3.75, 0.45)] : [(2, 1.1)] + (bar % 8 == 7 ? [(3, 0.4), (3.25, 0.45), (3.5, 0.5), (3.75, 0.6)] : [])
-            for (b, g) in claps {
-                var last: Float = 0
-                add(&l, &r, at + b, 0.2, g, g) { t in
-                    let n = noise(), hp = n - last * 0.7; last = n
-                    let two: Double = 0.8 * exp(-abs(t - 0.012) * 260), env = Float(exp(-t * 20) + two)
-                    return hp * 0.62 * env + Float(0.3 * sin(2 * .pi * 210 * t) * exp(-t * 28))
-                }
-            }
-            var hats: [Double] = stride(from: 0.0, to: 4, by: 0.5).map { $0 }
-            if bar % 2 == 1 { hats += [3.125, 3.25, 3.375, 3.625, 3.75, 3.875] } else { hats += [1.6667, 1.8333] }
-            for (k, b) in hats.enumerated() {
-                var last: Float = 0
-                let g: Float = k % 2 == 0 ? 0.42 : 0.27
-                add(&l, &r, at + b, 0.045, g, g * 0.8) { t in let x = noise(), hp = x - last; last = x; return hp * Float(exp(-t * 90)) }
+        func kick(_ at: Double, _ hard: Bool, _ root: Double) {
+            guard !silent(at) else { return }
+            kicks.append(at)
+            let tail = hz(root - 12), length = hard ? 0.34 : 0.24
+            // Click for the attack, a knock around 180 Hz that small speakers can play, then the weight.
+            add(&drumL, &drumR, at, length, 1.15, 1.15) { t in
+                let sweep = 7.5 * (1 - exp(-t * 42)) + (hard ? 2.2 : 1.2) * (1 - exp(-t * 160))
+                let body = sin(2 * .pi * ((hard ? tail : 50) * t + sweep))
+                let knock = 0.7 * sin(2 * .pi * 185 * t) * exp(-t * 45), click = Double(noise()) * 0.8 * exp(-t * 700)
+                let shape: Double = exp(-max(0, t - 0.045) * (hard ? 11 : 15)) * min(1, max(0, (length - t) * 60))      // full for 45 ms, then out of the way
+                return Float(tanh((body + knock) * (hard ? 7 : 3.4) + click) * shape)
             }
         }
-        // Risers into both drops, and a crash on top of each.
-        for (end, length) in [(32.0, 16.0), (128, 16)] {
-            let seconds = length * spb; var lp: Float = 0
-            add(&l, &r, end - length, seconds, 0.22, 0.22) { t in
-                let k = t / seconds; lp += (noise() - lp) * Float(0.02 + 0.6 * k * k)
-                return lp * Float(k * k)
+        func clap(_ at: Double, _ g: Float) {
+            guard !silent(at) else { return }
+            for ear in 0...1 {
+                var last: Float = 0; let shift = ear == 0 ? 0.010 : 0.014
+                let f: (Double) -> Float = { t in
+                    let n = noise(), hp = n - last * 0.75; last = n
+                    let again: Double = 0.9 * exp(-abs(t - shift) * 260) + 0.7 * exp(-abs(t - shift * 2.1) * 260)
+                    return tanh((hp * 0.8 * Float(exp(-t * 15) + again) + Float(0.6 * sin(2 * .pi * 205 * t) * exp(-t * 24))) * 1.8)
+                }
+                if ear == 0 { add(&drumL, &none, at, 0.28, g, 0, f) } else { add(&drumR, &none, at, 0.28, g, 0, f) }
             }
-            for k in 0..<16 {       // snare roll, twice as fast at the end
-                let b = k < 8 ? Double(k) * 0.5 : 4 + Double(k - 8) * 0.25; var last: Float = 0
-                let g = 0.12 + Float(k) * 0.02
-                add(&l, &r, end - 6 + b, 0.1, g, g) { t in let n = noise(), hp = n - last * 0.6; last = n; return hp * Float(exp(-t * 30)) }
-            }
+        }
+        func hat(_ at: Double, _ g: Float, _ pan: Float, _ ring: Double = 90) {
+            guard !silent(at) else { return }
             var last: Float = 0
-            add(&l, &r, end, 1.8, 0.3, 0.3) { t in let n = noise(), hp = n - last; last = n; return hp * Float(exp(-t * 2.6)) }
+            add(&drumL, &drumR, at, ring < 40 ? 0.16 : 0.045, g * (1 - pan), g * (1 + pan)) { t in let x = noise(), hp = x - last; last = x; return hp * Float(exp(-t * ring)) }
         }
-        // The kick shoves the synths out of the way.
+        for bar in 0..<rageBars {
+            guard let part = section(bar) else { continue }
+            let at = Double(bar) * 4, k = bar - rageDrops[part], root = roots[k % 16]
+            func low(_ b: Double, _ len: Double, _ up: Double = 0) {
+                guard !silent(at + b) else { return }
+                let f = hz(root + up - 12), hold = len * spb
+                add(&bass, &none, at + b, hold, 1, 0) { t in
+                    let phase = f * t + f * 1.4 / 40 * (1 - exp(-t * 40)), s = sin(2 * .pi * phase)
+                    // Folded over on itself, so there's a growl even where there's no woofer.
+                    let growl = sin(2 * .pi * phase * 2 + 2.6 * s)
+                    return Float(tanh(8 * s * exp(-t * 0.8)) * 0.75 + tanh(growl * 2.5) * 0.45 * exp(-t * 2.2)) * Float(min(1, t * 600) * min(1, max(0, (hold - t) * 80)))
+                }
+            }
+            switch part {
+            case 0:
+                for b in k % 2 == 0 ? [0, 1.5, 3.25] : [0, 0.75, 2.75] { kick(at + b, false, root) }
+                low(0, 1.4); low(1.5, 1.2); low(2.75, 0.4, 12); low(3.25, 0.7)
+                clap(at + 2, 1.15)
+                if k % 8 == 7 { for (j, b) in [3.0, 3.25, 3.5, 3.75].enumerated() { clap(at + b, 0.5 + 0.15 * Float(j)) } }
+            case 1:
+                for b in k % 2 == 0 ? [0, 0.75, 1.5, 3.25] : [0, 0.75, 2.75, 3.25, 3.5] { kick(at + b, false, root) }
+                low(0, 0.7); low(0.75, 0.5); low(1.5, 0.9); low(2.75, 0.5, 12); low(3.25, 0.7)
+                clap(at + 2, 1.15); for (b, g) in [(0.5, 0.32), (1.25, 0.4), (3.0, 0.32), (3.75, 0.5)] as [(Double, Float)] { clap(at + b, g) }
+            default:
+                for b in 0..<4 { kick(at + Double(b), true, root); low(Double(b) + 0.5, 0.45, b == 3 ? 12 : 0); hat(at + Double(b) + 0.5, 0.5, 0.1, 26) }
+                clap(at + 1, 0.8); clap(at + 3, 0.8)
+                if k % 4 == 3 { for j in 0..<4 { kick(at + 3 + Double(j) * 0.25, true, root + Double(j) * 2) } }
+            }
+            for j in 0..<8 { hat(at + Double(j) * 0.5, j % 2 == 0 ? 0.42 : 0.3, j % 2 == 0 ? -0.35 : 0.35) }
+            for b in k % 2 == 1 ? [3.125, 3.25, 3.375, 3.625, 3.75, 3.875] : [1.6667, 1.8333] { hat(at + b, 0.3, b.truncatingRemainder(dividingBy: 0.5) == 0.25 ? 0.6 : -0.6) }
+        }
+
+        // MARK: The voice
+        func speak(_ n: Int, _ beat: Double, _ gain: Float, _ speed: Double = 0.84, pan: Float = 0, dirt: Float = 2.4, most: Double = 99) {
+            guard n < voices.count, voices[n].count > 100 else { return }
+            let v = voices[n], start = Int(beat * spb * sampleRate), top = max(0.01, v.map(abs).max() ?? 1), length = min(Int(Double(v.count - 2) / speed), Int(most * spb * sampleRate))
+            for i in 0..<length where start + i < total {
+                let p = Double(i) * speed, k = Int(p), f = Float(p - Double(k)), edge = Float(min(1, Double(length - i) / 200))
+                let x = tanh((v[k] + (v[k + 1] - v[k]) * f) / top * dirt) * gain * edge
+                voxL[start + i] += x * (1 - max(0, pan)); voxR[start + i] += x * (1 + min(0, pan))
+            }
+        }
+        /// Everyone at once: a giant in the middle, two idiots at the sides.
+        func gang(_ n: Int, _ other: Int, _ beat: Double, _ g: Float, _ speed: Double = 0.62) {
+            speak(n, beat, g, speed, dirt: 5); speak(other, beat, g * 0.7, 0.9, pan: -0.7, dirt: 4); speak(n, beat + 0.03, g * 0.6, 1.3, pan: 0.7, dirt: 4)
+        }
+        /// 猛猛猛猛猛的
+        func stutter(_ n: Int, _ beat: Double, _ count: Int, _ step: Double, _ g: Float) {
+            for k in 0..<count { speak(n, beat + Double(k) * step, g, 0.8 + 0.07 * Double(k), pan: k % 2 == 0 ? -0.5 : 0.5, dirt: 4, most: step * 0.9) }
+        }
+        func echo(_ n: Int, _ beat: Double, _ g: Float, _ speed: Double) { for k in 0..<4 { speak(n, beat + Double(k) * 0.75, g * pow(0.5, Float(k)), speed, pan: k == 0 ? 0 : k % 2 == 0 ? 0.8 : -0.8) } }
+
+        speak(0, 0, 0.6); speak(1, 14, 0.5, 0.9)
+        gang(5, 7, 29.2, 0.95)                                                   // into the hole: 猛的!
+        gang(9, 9, 34, 0.5); stutter(5, 39, 4, 0.25, 0.6); echo(6, 46, 0.6, 0.8); speak(10, 50, 0.6, 1.5, pan: -0.6); speak(10, 51, 0.6, 1.2, pan: 0.6); speak(10, 52, 0.6, 0.7)
+        speak(8, 55, 0.7, 0.8); gang(6, 9, 62.05, 0.95, 0.9)                         // band stops: 走你!
+        gang(9, 9, 66, 0.5); speak(11, 70, 0.6, 1.1, pan: 0.5); stutter(5, 78, 8, 0.25, 0.6); speak(8, 86, 0.7, 0.7); echo(5, 92, 0.7, 0.8)
+        speak(2, 97, 0.65); speak(3, 110, 0.6)
+        gang(8, 7, 124.2, 0.95, 0.78)                                                  // 所有的道路!
+        for b in stride(from: 130.0, to: 156, by: 8) { gang(9, 9, b, 0.5); speak(10, b + 3, 0.55, 1.6, pan: -0.6); speak(10, b + 3.5, 0.55, 1.6, pan: 0.6) }
+        speak(11, 141, 0.6, 0.85); stutter(6, 149, 4, 0.25, 0.65); gang(5, 7, 158.05, 0.95, 0.9)
+        speak(11, 163, 0.6, 1.2, pan: -0.5); echo(8, 171, 0.65, 0.8); stutter(5, 182, 8, 0.25, 0.65)
+        speak(4, 193, 0.65); stutter(5, 202, 6, 0.25, 0.6); gang(5, 7, 205.2, 1)  // 猛猛猛猛猛的
+        for b in stride(from: 210.0, to: 236, by: 4) { gang(9, 9, b, 0.45) }
+        speak(8, 220, 0.7, 0.75); speak(11, 228, 0.65, 0.8); gang(6, 9, 238.05, 0.95, 0.9)
+        for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }
+        speak(11, 252, 0.65, 0.7); stutter(5, 266, 8, 0.25, 0.7)
+
+        // MARK: The mix
         var duck = [Float](repeating: 1, count: total)
-        for b in kicks {
-            let start = Int(b * spb * sampleRate)
-            for i in 0..<Int(0.16 * sampleRate) { let k = (start + i) % total; duck[k] = min(duck[k], 0.15 + 0.85 * Float(i) / Float(0.16 * sampleRate)) }
+        for b in kicks { let start = Int(b * spb * sampleRate), n = Int(0.13 * sampleRate); for i in 0..<n where start + i < total { duck[start + i] = min(duck[start + i], 0.12 + 0.88 * Float(i) / Float(n)) } }
+        // Tape stop: the last beat before each hole grinds to a halt.
+        func stopTape(_ x: inout [Float], _ beat: Double) {
+            let start = Int((beat - 1) * spb * sampleRate), n = Int(spb * sampleRate), old = Array(x[start..<start + n])
+            for i in 0..<n { let t = Double(i), p = t - t * t / Double(2 * n), k = Int(p); x[start + i] = (old[k] + (old[min(n - 1, k + 1)] - old[k]) * Float(p - Double(k))) * Float(min(1, Double(n - i) / 900)) }
         }
-        // Air: what the synth has above about 2 kHz, turned up and bent.
-        var slowL: Float = 0, slowR: Float = 0
-        for i in 0..<total {
-            slowL += (synthL[i] - slowL) * 0.23; slowR += (synthR[i] - slowR) * 0.23
-            synthL[i] += tanh((synthL[i] - slowL) * 5) * 0.34; synthR[i] += tanh((synthR[i] - slowR) * 5) * 0.34
+        for h in holes { stopTape(&softL, h.0); stopTape(&softR, h.0); stopTape(&synthL, h.0); stopTape(&synthR, h.0) }
+        var hush = [Float](repeating: 1, count: total)
+        for h in holes {       // and then nothing. Only the voice.
+            let a = Int(h.0 * spb * sampleRate), b = Int(h.1 * spb * sampleRate)
+            for i in a..<b { let g = max(0, 1 - Float(i - a) / 500); hush[i] = max(0, 1 - Float(i - a) / 9_000); softL[i] *= g; softR[i] *= g; synthL[i] *= g; synthR[i] *= g; bass[i] *= g; drumL[i] *= g; drumR[i] *= g }
+        }
+        for h in holes {
+            let b = Int(h.1 * spb * sampleRate), n = Int((h.1 - h.0 > 2.5 ? 0.7 : 0.25) * spb * sampleRate)
+            for i in b - n..<b { let g = max(0, 1 - Float(i - (b - n)) / 700); voxL[i] *= g; voxR[i] *= g }
         }
         let delay = Int(0.75 * spb * sampleRate)
+        var l = empty, r = empty, slowL: Float = 0, slowR: Float = 0, talk: Float = 0
         for i in 0..<total {
-            let j = i >= delay ? i - delay : i + total - delay
-            l[i] += (synthL[i] + 0.28 * synthR[j]) * duck[i] + bassBus[i] * 0.5
-            r[i] += (synthR[i] + 0.16 * synthL[j]) * duck[i] + bassBus[i] * 0.5
+            let j = i - delay, still = hush[i], eL = j >= 0 ? synthR[j] * still : 0, eR = j >= 0 ? synthL[j] * still : 0
+            slowL += (synthL[i] - slowL) * 0.23; slowR += (synthR[i] - slowR) * 0.23
+            let airL = tanh((synthL[i] - slowL) * 4) * 0.42, airR = tanh((synthR[i] - slowR) * 4) * 0.42
+            let v = max(abs(voxL[i]), abs(voxR[i])); talk += (v - talk) * (v > talk ? 0.01 : 0.0004)
+            let room = 1 - 0.45 * min(1, talk * 1.4)       // the music leans back while someone's yelling
+            let sL = (synthL[i] + airL + 0.25 * eL) * duck[i] * 0.80, sR = (synthR[i] + airR + 0.25 * eR) * duck[i] * 0.80, low = bass[i] * 0.40 * duck[i]
+            // The music gets crushed on its own and kept under a ceiling. Everything above that belongs to the drums.
+            let mL = tanh((sL + low) * 1.5) * 0.60, mR = tanh((sR + low) * 1.5) * 0.60
+            l[i] = (mL + drumL[i] * 0.95) * room + softL[i] * 0.42 * room + voxL[i] * 0.85
+            r[i] = (mR + drumR[i] * 0.95) * room + softR[i] * 0.42 * room + voxR[i] * 0.85
+            l[i] = tanh(l[i] * 1.15) * 0.97; r[i] = tanh(r[i] * 1.15) * 0.97
         }
-        // The voice: slowed down, and left in peace while it talks.
-        func speak(_ n: Int, _ beat: Double, _ gain: Float, _ speed: Double = 0.84) {
-            guard n < voices.count, voices[n].count > 100 else { return }
-            let v = voices[n], start = Int(beat * spb * sampleRate), top = v.map(abs).max() ?? 1
-            for i in 0..<Int(Double(v.count - 2) / speed) {
-                let p = Double(i) * speed, k = Int(p), f = Float(p - Double(k)), x = tanh((v[k] + (v[k + 1] - v[k]) * f) / max(0.01, top) * 2.2) * gain, o = (start + i) % total
-                l[o] = l[o] * 0.55 + x; r[o] = r[o] * 0.55 + x
-            }
-        }
-        speak(0, 0, 0.55); speak(4, 30.5, 0.9); speak(3, 47, 0.7); speak(4, 63, 0.7); speak(3, 79, 0.7)
-        speak(1, 97, 0.6); speak(2, 110, 0.65); speak(4, 126.5, 0.9); speak(4, 143, 0.7); speak(3, 159, 0.7); speak(4, 175, 0.7)
-
-        let m = max(l.map(abs).max() ?? 1, r.map(abs).max() ?? 1)
-        let shape = { (x: Float) in tanh(x / m * 3.2) * 0.9 }
-        return Sound(name: "叮当 猛的", left: l.map(shape), right: r.map(shape), beat: Beat(bpm: 80, offset: 0),
-                     padNames: ["叮当", "猛的", "缓缓", "再来"], cues: [0, 8, 24, 32].map { $0 * 4 * spb })
+        return Sound(name: "叮当 猛的", left: l, right: r, beat: Beat(bpm: 80, offset: 0),
+                     padNames: ["叮当", "猛的", "再猛", "炸"], cues: [0, 8, 32, 52].map { $0 * 4 * spb }, loud: true)
     }
 
     static func sleighBells() -> Sound {

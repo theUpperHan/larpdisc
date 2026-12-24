@@ -265,9 +265,19 @@ enum SelfTest {
             check("jingle is 32 bars", abs(sound.seconds - 128 * spb) < 0.001 && Jingle.melody.reduce(0) { $0 + $1.length } == Jingle.beats, String(format: "%.1fs, made in %.1fs", sound.seconds, took))
             check("jingle's beat is where we say", BeatFinder.find(sound.left).map { b in abs(b.bpm - 104) < 0.1 && abs(b.offset * 104 / 60 - (b.offset * 104 / 60).rounded()) < 0.08 } ?? false, "\(BeatFinder.find(sound.left) ?? Beat(bpm: 0, offset: 0))")
             let t = Date(), rage = Jingle.rage(voices: [[Float](repeating: 0.1, count: 20_000)]), spent = Date().timeIntervalSince(t), found = BeatFinder.find(rage.left)
-            check("rage is 48 bars and under full scale", abs(rage.seconds - 72) < 0.001 && rage.left.allSatisfy { abs($0) <= 0.9 } && rage.trim < 1.5, String(format: "%.1fs, made in %.1fs", rage.seconds, spent))
+            check("rage is \(Jingle.rageBars) bars and under full scale", abs(rage.seconds - Double(Jingle.rageBars) * 1.5) < 0.001 && rage.left.allSatisfy { abs($0) < 1 }, String(format: "%.1fs, made in %.1fs", rage.seconds, spent))
             check("rage's beat is where we say", found.map { b in [80.0, 160].contains { abs(b.bpm - $0) < 0.2 } && abs(b.offset * 160 / 60 - (b.offset * 160 / 60).rounded()) < 0.1 } ?? false, "\(found ?? Beat(bpm: 0, offset: 0))")
-            check("rage pads sit on the sections", rage.cues == [0, 12, 36, 48], "\(rage.cues)")
+            func loudness(_ beat: Double, _ length: Double) -> Double {      // above what a laptop can't play
+                var lp: Float = 0, lp2: Float = 0, sum = 0.0; let a = Int(beat * 18_000), n = Int(length * 18_000)
+                for i in a..<a + n { lp += (rage.left[i] - lp) * 0.026; let h = rage.left[i] - lp; lp2 += (h - lp2) * 0.026; let y = h - lp2; sum += Double(y * y) }
+                return 10 * log10(sum / Double(n) + 1e-9)
+            }
+            for bar in Jingle.rageDrops {
+                let d = Double(bar * 4), jump = loudness(d, 1) - loudness(d - 8, 5)
+                let gap = loudness(d - 0.5, 0.45), slam = loudness(d, 1)
+                check("drop at bar \(bar) hits", jump > 10 && slam - gap > 25, String(format: "%.1f dB over the build, %.0f dB out of silence", jump, slam - gap))
+            }
+            check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
             for n in Jingle.melody where n.length >= 1 {

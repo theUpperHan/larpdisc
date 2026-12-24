@@ -190,31 +190,34 @@ enum Sounds {
     }
 }
 
-/// The Mac reads the hype lines itself.
+/// The Mac reads the hype lines itself. Results come back in the order asked, empty where a voice failed.
 final class HypeMan {
     private let synth = AVSpeechSynthesizer()
-    private var parts: [AVAudioPCMBuffer] = [], lines: [String] = [], said: [Sound] = []
-    private var done: (([Sound]) -> Void)?
+    private var parts: [AVAudioPCMBuffer] = [], lines: [(text: String, voice: String)] = [], said: [Sound?] = []
+    private var done: (([Sound?]) -> Void)?
 
-    func say(_ lines: [String], done: @escaping ([Sound]) -> Void) { self.lines = lines; self.done = done; next() }
+    func say(_ lines: [(text: String, voice: String)], done: @escaping ([Sound?]) -> Void) { self.lines = lines; self.done = done; next() }
 
+    private static func voice(_ name: String, for text: String) -> AVSpeechSynthesisVoice? {
+        let language = text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? "zh-CN" : "en-US"
+        return AVSpeechSynthesisVoice.speechVoices().first { !name.isEmpty && $0.language == language && $0.name.hasPrefix(name) } ?? AVSpeechSynthesisVoice(language: language)
+    }
     private func next() {
         guard !lines.isEmpty else { done?(said); done = nil; return }
-        let text = lines.removeFirst()
+        let (text, name) = lines.removeFirst()
         parts = []
         let line = AVSpeechUtterance(string: text)
-        line.voice = AVSpeechSynthesisVoice(language: text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } ? "zh-CN" : "en-US")
+        line.voice = Self.voice(name, for: text)
         line.pitchMultiplier = 0.8
         var finished = false
+        func finish() { guard !finished else { return }; finished = true; said.append((try? Sounds.convert(parts, name: text))?.trimmed()); next() }
         synth.write(line) { [weak self] buffer in
             DispatchQueue.main.async {
                 guard let self, !finished, let pcm = buffer as? AVAudioPCMBuffer else { return }
-                if pcm.frameLength > 0 { self.parts.append(pcm); return }
-                finished = true
-                if let s = try? Sounds.convert(self.parts, name: text) { self.said.append(s.trimmed()) }
-                self.next()
+                if pcm.frameLength > 0 { self.parts.append(pcm) } else { finish() }
             }
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { finish() }     // a voice that never answers
     }
 }
 
