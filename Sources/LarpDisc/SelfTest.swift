@@ -382,7 +382,10 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
             func level(_ blocks: Int) -> Float { var m: Float = 0; for i in 0..<blocks { mix.render([tune, pads], 128, &l, &r); if i > blocks / 2 { m = max(m, l.map(abs).max()!) } }; return m }
             let alone = level(400); pads.pad(0); let under = level(100); _ = level(400); let after = level(200)
-            check("music makes room for a pad", under < alone * 0.65 && abs(after - alone) < alone * 0.03, String(format: "%.2f, %.2f, %.2f", alone, under, after))
+            check("music makes room for a pad", under < alone * 0.7 && abs(after - alone) < alone * 0.03, String(format: "%.2f, %.2f, %.2f", alone, under, after))
+            let deepTone = Sound(name: "SUB", left: (0..<48_000).map { Float(0.3 * sin(2 * .pi * 55 * Double($0) / 48_000)) }, beat: Beat(bpm: 120, offset: 0))
+            tune.load(deepTone); _ = level(200); let bass = level(400); pads.pad(0); let still = level(100)
+            check("but the bass doesn't move", still > bass * 0.93, String(format: "%.2f, %.2f", bass, still))
         }
 
         func theme(_ text: String) -> (Theme?, [String]) {

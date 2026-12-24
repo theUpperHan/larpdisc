@@ -32,6 +32,7 @@ final class Deck {
     /// True while a pad or a scratch from a kit is sounding. The other deck makes room for it.
     private(set) var talking = false
     var makeRoom = false
+    private var room: Float = 1, underL: Float = 0, underR: Float = 0
     private var direction = 0, reversals = 0, eqNow = [0.0, 0.0, 0.0]
     private var low = Biquad(), mid = Biquad(), high = Biquad(), filter = SweepFilter(), echo = Echo()
     private var key = KeyLock(), locking = false, lockMix: Float = 0
@@ -193,7 +194,7 @@ final class Deck {
             clock += dt
             let pace = abs(velocity) / sampleRate
             // A needle on a still record is silent.
-            var wanted = gainTarget * s.trim * Float(min(1, pace / 0.12)) * (makeRoom ? 0.55 : 1)
+            var wanted = gainTarget * s.trim * Float(min(1, pace / 0.12))
             if now.held {
                 switch now.cut {
                 case .off: break
@@ -221,6 +222,10 @@ final class Deck {
                 x += (kx - x) * lockMix; y += (ky - y) * lockMix
             }
             x *= gain; y *= gain
+            // Making room for a voice means the middle steps back. The kick and the bass stay where they are, or the drop goes soft.
+            room += ((makeRoom ? 0.5 : 1) - room) * 0.004
+            underL += (x - underL) * 0.024; underR += (y - underR) * 0.024
+            if room < 0.999 { x = underL + (x - underL) * room; y = underR + (y - underR) * room }
             if jumped { clickL = lastL - x; clickR = lastR - y; jumped = false }   // glide over the seam
             lastL = x + clickL; lastR = y + clickR
             clickL *= 0.985; clickR *= 0.985
