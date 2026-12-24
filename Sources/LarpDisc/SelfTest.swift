@@ -486,6 +486,13 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             for _ in 0..<40 { master.render([d], 128, &l, &r) }
             check("a muted deck leaves a gap in the line", d.view.shut); d.setMuted(false)
             for _ in 0..<40 { master.render([d], 128, &l, &r) }; check("and an open one doesn't", !d.view.shut)
+            do {    // both titles, one size
+                func fit(_ a: String?, _ b: String?) -> (size: CGFloat, words: [[String]]) { StageArt.titles([a, b], lines: 2, size: 60, rooms: [120, 120]) { CGFloat($0.count) * $1 } }
+                let near = fit("叮当铃铛", "疯狂鹿"), long = fit("Jail", "Supercalifragilisticexpialidocious Song"), one = fit("Hey", nil)
+                check("both titles share one size", near.size == 40 && near.words == [["叮当", "铃铛"], ["疯狂鹿"]], "\(near.size)")
+                check("a long name can't make the other one tiny", long.size == 30 && long.words[0] == ["Jail"] && long.words[1][0] == "Sup…" && long.words[1].allSatisfy { CGFloat($0.count) * 30 <= 120 }, "\(long)")
+                check("an empty deck doesn't count", one.size == 40 && one.words[1].isEmpty)
+            }
             check("only the two modes are on offer", Set(ThemeStore.modes) == ["hands", "Christmas"] && ThemeStore.modes.allSatisfy { m in ["\(m).larpdisc", "\(m).larpdiscpack"].contains { FileManager.default.fileExists(atPath: ThemeStore.builtInFolder.appendingPathComponent($0).path) } })
         }
         check("output is finite", finite)
