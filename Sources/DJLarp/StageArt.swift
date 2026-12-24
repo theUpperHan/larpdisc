@@ -154,6 +154,11 @@ struct StageArt: View {
         var words = s.name.split(whereSeparator: { " _-".contains($0) }).map(String.init)
         if words.isEmpty { words = [s.name] }
         let most = max(1, Int(theme.n("title.lines").rounded()))
+        // Chinese has no spaces to break at: four characters or more fill two lines.
+        if words.count == 1, most > 1, words[0].count >= 4, words[0].unicodeScalars.allSatisfy({ (0x4E00...0x9FFF).contains($0.value) }) {
+            let w = words[0], half = w.index(w.startIndex, offsetBy: (w.count + 1) / 2)
+            words = [String(w[..<half]), String(w[half...])]
+        }
         while words.count > most {
             let k = (0..<words.count - 1).min { words[$0].count + words[$0 + 1].count < words[$1].count + words[$1 + 1].count }!
             words.replaceSubrange(k...k + 1, with: [words[k] + " " + words[k + 1]])
