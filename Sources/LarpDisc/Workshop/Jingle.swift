@@ -650,7 +650,7 @@ enum Jingle {
         }
         l = swapped(l); r = swapped(r)
         return Sound(name: "叮当铃铛", left: l, right: r, beat: Beat(bpm: 80, offset: 0),
-                     padNames: ["叮当", "猛的", "锅炸了", "裤衩飞了"], cues: [0, 8, 32, 56].map { $0 * 4 * spb }, loud: true)
+                     padNames: ["叮当", "猛的", "锅炸了", "飞了"], cues: [0, 8, 32, 56].map { $0 * 4 * spb }, loud: true)
     }
 
     static func sleighBells() -> Sound {
