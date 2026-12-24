@@ -73,37 +73,43 @@ enum Moxing {
     /// When things are said in `tag.flac`, in seconds.
     private static let hot = 3.76, dance = 4.14, vowel = (0.06, 0.27)
 
-    /// The producer tag, in the makers' own voices: one announces, both shout the end. Cut up and played like an instrument,
-    /// in beats at 160: 崔、崔、崔少 on the left, 黄少 on the right, a robot choir climbing under 为你尽情演绎, D-D-DJ sinking
-    /// a little, a breath sucked in backwards, and 劲爆舞曲 landing with a boom on beat 12. Then the echo has it.
+    /// The producer tag, in the makers' own voices: one announces, both shout the end, in beats at 160.
+    /// It's one long climb, and only one thing joins at a time: a plain voice, then its echo, then a robot choir under
+    /// 为你尽情演绎, then 圣诞 D-D-D-D-D-D-D-DJ rolling faster, higher and wider, and everything at once for 劲爆舞曲 on beat 12.
     /// `tail` is how long the last vowel rings as a chord; the song plays its own.
     static func tag(tail: Double = 0) -> (l: [Float], r: [Float]) {
         let said = announced(); guard !said.isEmpty else { return ([], []) }
         let beat = 4 * sixteenth, count = Int((14.2 * beat + max(2.4, tail + 0.2)) * sampleRate), none = [Float](repeating: 0, count: count)
         var l = none, r = none, sent = none, robot = none
-        /// One piece of the tag: in the middle, an octave below it, and two slightly wrong copies at the sides.
-        func say(_ from: Double, _ to: Double, _ at: Double, gain: Float = 1, pan: Float = 0, wide: Float = 0.35, deep: Float = 0.2, echo: Float = 0, bot: Float = 0, bend: (Double, Double) = (1, 1), drive: Float = 1.6) {
-            var one = none, low = none, left = none, right = none; let t = at * beat, n = to - from
-            drop(said, from, n, into: &one, at: t, bend: bend)
-            let under = heavy(Array(said[Int(from * sampleRate)..<min(said.count, Int(to * sampleRate))]), pitch: bend.0, only: true)
-            for (i, v) in under.enumerated() where Int(t * sampleRate) + i < count { low[Int(t * sampleRate) + i] = v }
-            drop(said, from, n, into: &left, at: t + 0.013, bend: (bend.0 * 0.975, bend.1 * 0.975)); drop(said, from, n, into: &right, at: t + 0.021, bend: (bend.0 * 1.03, bend.1 * 1.03))
-            for i in 0..<count where one[i] != 0 || left[i] != 0 || right[i] != 0 || low[i] != 0 {
-                let mid = tanh(one[i] * drive) * gain + low[i] * deep * gain
-                l[i] += mid * (1 - max(0, pan)) + left[i] * wide * gain; r[i] += mid * (1 + min(0, pan)) + right[i] * wide * gain
-                sent[i] += one[i] * echo; robot[i] += one[i] * bot
+        let under = heavy(said, pitch: 1, only: true)
+        /// Where a dial stands at a beat. It glides between the points, so nothing jumps.
+        func dial(_ t: Double, _ points: [(Double, Double)]) -> Float {
+            guard let next = points.firstIndex(where: { $0.0 > t }) else { return Float(points.last!.1) }
+            guard next > 0 else { return Float(points[0].1) }
+            let p = points[next - 1], q = points[next], k = (t - p.0) / (q.0 - p.0); return Float(p.1 + (q.1 - p.1) * k * k * (3 - 2 * k))
+        }
+        /// A stretch of the tag, played at a beat. Every effect is a dial. They climb together, and lean back for 劲爆舞曲 so the words land.
+        func say(_ from: Double, _ to: Double, _ start: Double, bend: (Double, Double) = (1, 1), most: Double = 9, gain: Float = 1, pan: Float = 0) {
+            var one = none; drop(said, from, to - from, into: &one, at: start * beat, bend: bend, most: most)
+            let first = Int(start * beat * sampleRate), last = min(count, first + Int(min(most, (to - from) / min(bend.0, bend.1)) * sampleRate) + 1_800)
+            for i in first..<last {
+                let b = Double(i) / sampleRate / beat, wide = dial(b, [(3, 0), (7, 0.12), (10.6, 0.26), (12, 0.20)]) * gain, sway = Int(190 * sin(2 * .pi * 0.8 * b * beat)), deep = Int(from * sampleRate) + i - first
+                let mid = (tanh(one[i] * 1.6) * dial(b, [(0, 0.80), (8, 0.92), (11.9, 1.3)]) + (most > 1 && bend.0 == 1 && deep < under.count && one[i] != 0 ? under[deep] : 0) * dial(b, [(3, 0), (12, 0.10)])) * gain
+                func beside(_ d: Int) -> Float { i >= first + d ? one[i - d] : 0 }
+                l[i] += mid * (1 - max(0, pan)) + beside(670 + sway) * wide; r[i] += mid * (1 + min(0, pan)) + beside(1_050 - sway) * wide
+                sent[i] += one[i] * gain * (most > 1 ? 1 : 0.25) * dial(b, [(0, 0), (3, 0.4), (8, 0.4), (12.8, 1)]); robot[i] += one[i] * gain * dial(b, [(3, 0), (6, 0.6), (10.5, 0.9), (11.9, 0.12), (13.2, 0.12), (13.8, 0.8)])
             }
         }
-        say(0.12, 0.40, 0, gain: 0.7, pan: -0.7, wide: 0, bend: (1.12, 1.12)); say(0.12, 0.40, 0.5, gain: 0.8, pan: 0.7, wide: 0, bend: (1.06, 1.06))
-        say(0.12, 0.80, 1, pan: -0.3, wide: 0.18, deep: 0.12, echo: 0.8); say(0.82, 1.37, 3, pan: 0.3, wide: 0.18, deep: 0.12, echo: 0.8)
-        say(1.37, 2.62, 5, wide: 0.25, deep: 0.08, echo: 0.15, bot: 1)
-        say(2.62, 3.15, 8.5, bot: 0.5)
-        for k in 0..<2 { say(3.15, 3.27, 10 + 0.25 * Double(k), gain: 0.85, pan: k == 0 ? -0.6 : 0.6, wide: 0) }
-        say(3.15, 3.64, 10.5, wide: 0.2, deep: 0.25, echo: 0.3, bend: (1.04, 0.9))
-        say(hot - 0.03, 4.56, 12 - 0.03 / beat, gain: 1.25, wide: 0.22, deep: 0.12, echo: 1, bot: 0.15, drive: 1.6)
+        say(0.10, 3.145, 0)
+        for (k, at) in [8.25, 8.75, 9.125, 9.375, 9.625, 9.875, 10.125, 10.375].enumerated() {      // 滴滴滴滴滴滴滴滴
+            let up = 0.94 + 0.05 * Double(k), side = Float(k) / 7 * 0.7
+            say(3.15, 3.27, at, bend: (up, up), most: (k < 2 ? 0.34 : 0.245) * beat, gain: 0.7 + 0.045 * Float(k), pan: k % 2 == 0 ? -side : side)
+        }
+        say(3.15, 3.64, 10.625, bend: (1.05, 0.95))
+        say(hot - 0.03, 4.56, 12 - 0.03 / beat)
 
         // The robot: the voice opens and shuts eighteen filters on a chord, one step up the chord per pair of words.
-        let steps: [(Double, [Double])] = [(0, [195.998, 246.942, 293.665]), (5.95, [246.942, 293.665, 391.995]), (7, [293.665, 391.995, 493.883]), (8.45, [97.999, 195.998, 293.665]), (11.9, [195.998, 293.665, 391.995])]
+        let steps: [(Double, [Double])] = [(0, [195.998, 246.942, 293.665]), (6, [246.942, 293.665, 391.995]), (9.1, [293.665, 391.995, 493.883]), (10.1, [391.995, 493.883, 587.33]), (11.9, [195.998, 293.665, 391.995])]
         var seed: UInt32 = 25, choir = none, chord = none
         for i in 0..<count {
             let at = Double(i) / sampleRate, notes = steps.last { $0.0 <= at / beat }!.1; var x = 0.0
@@ -122,12 +128,12 @@ enum Moxing {
 
         // 劲, backwards, getting louder until it's the real one. And a boom under it.
         let first = Array(said[Int(hot * sampleRate)..<Int((hot + 0.36) * sampleRate)].reversed()), edge = Int(12 * beat * sampleRate) - first.count - Int(0.03 * sampleRate)
-        for (i, v) in first.enumerated() { let t = Float(i) / Float(first.count); l[edge + i] += v * t * t * 0.7; r[edge + i] += v * t * t * 0.7 }
+        for (i, v) in first.enumerated() { let t = Float(i) / Float(first.count); l[edge + i] += v * t * t * 0.4; r[edge + i] += v * t * t * 0.4 }
         var turn = 0.0, last: Float = 0; let hit = Int(12 * beat * sampleRate)
         for i in 0..<Int(0.9 * sampleRate) where hit + i < count {
             let t = Double(i) / sampleRate; turn += (49 + 110 * exp(-t * 28)) / sampleRate
             seed = seed &* 1_664_525 &+ 1_013_904_223; let n = Float(seed >> 8) / Float(1 << 23) - 1, hiss = (n - last) * 0.10 * Float(exp(-t * 7)); last = n
-            let boom = Float(tanh(1.8 * sin(2 * .pi * turn)) * exp(-t * 4) * min(1, t * 400)) * 0.45
+            let boom = Float(tanh(1.8 * sin(2 * .pi * turn)) * exp(-t * 4) * min(1, t * 400)) * 0.35
             l[hit + i] += boom + hiss; r[hit + i] += boom - hiss
         }
 
