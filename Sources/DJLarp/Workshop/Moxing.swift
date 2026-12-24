@@ -68,6 +68,36 @@ enum Moxing {
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
 
+    // MARK: 库奇马奇
+
+    /// The producer tag, in the user's own voice. The hiss in "qi" is held down, an octave below gives it weight,
+    /// and the last word repeats off into the distance. `pitch` moves the whole thing up or down.
+    static func tag(pitch: Double = 1) -> [Float] {
+        let raw = file("tag"); guard raw.count > 10_000 else { return [] }
+        func calm(_ x: [Float]) -> [Float] {      // when the top is louder than the voice under it, turn the top down
+            var a: Float = 0, b: Float = 0, top: Float = 0, body: Float = 0
+            return x.map { v in
+                a += (v - a) * 0.22; b += (a - b) * 0.22; let hiss = v - b
+                top += (abs(hiss) - top) * (abs(hiss) > top ? 0.05 : 0.002); body += (abs(b) - body) * 0.002
+                return b + hiss * min(1, (body * 0.9 + 0.004) / max(0.004, top))
+            }
+        }
+        let clean = calm(raw), voice = play(clean, speed: pitch), deep = play(clean, speed: pitch * 0.5)
+        var out = [Float](repeating: 0, count: voice.count + Int(1.1 * sampleRate))
+        for (i, v) in voice.enumerated() { out[i] += tanh(v * 3) * 0.8 }
+        // The low one is stretched twice as long, so it's cut into pieces that keep step with the voice.
+        let grain = 2_880
+        for g in 0..<(voice.count / (grain / 2)) {
+            for i in 0..<grain {
+                let from = g * grain / 2 * 2 + i, to = g * grain / 2 + i; guard from < deep.count, to < out.count else { break }
+                out[to] += tanh(deep[from] * 3) * 0.42 * Float(0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(grain)))
+            }
+        }
+        let gap = Int(0.28125 * sampleRate), dry = out          // three sixteenths at 160
+        for k in 1...4 { var lp: Float = 0; for i in dry.indices where i + gap * k < out.count { lp += (dry[i] - lp) * 0.25; out[i + gap * k] += lp * pow(0.42, Float(k)) } }
+        let end = out.count; return louder(out.enumerated().map { i, v in v * min(1, Float(end - i) / 12_000) }, to: -11)
+    }
+
     // MARK: 疯狂鹿
 
     /// The Mac's voice, a little deeper. Nothing is done to the words.
