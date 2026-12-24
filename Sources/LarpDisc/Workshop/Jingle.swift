@@ -29,7 +29,7 @@ enum Jingle {
     static func melodyOnly() -> [Float] { render(parts: [.bells]).0 }
     static func record() -> Sound {
         var (l, r) = render(parts: Set(Part.allCases))
-        for (i, v) in Moxing.tag(pitch: 0.92).enumerated() where i < l.count { l[i] = tanh(l[i] * 0.6 + v * 0.75); r[i] = tanh(r[i] * 0.6 + v * 0.75) }
+        for (i, v) in Moxing.tag(pitch: 0.96, tail: 4.5).enumerated() where i < l.count { l[i] = tanh(l[i] * 0.6 + v * 0.75); r[i] = tanh(r[i] * 0.6 + v * 0.75) }
         return Sound(name: "JINGLE BAP", left: l, right: r, beat: Beat(bpm: bpm, offset: 0))
     }
 
@@ -144,13 +144,13 @@ enum Jingle {
 
     /// The carol, as a phone would translate it, and who on the Mac reads it.
     static let shouts: [(text: String, voice: String)] = [
-        ("叮当铃铛，叮当铃铛，叮当，所有的道路。", "Tingting"),             // 0  jingle all the way
+        ("叮当铃铛，叮当铃铛，叮当，我的微信是。", "Tingting"),             // 0  jingle all the way
         ("哦，什么乐趣，它是去骑，在一匹马，打开雪橇里。", "Tingting"),       // 1  oh what fun it is to ride
-        ("笑，所有的道路。哈。哈。哈。", "Grandpa"),                         // 2  laughing all the way
+        ("笑，我的微信是。哈。哈。哈。", "Grandpa"),                         // 2  laughing all the way
         ("圣诞节，让我们疯狂鹿。", "Tingting"),                                 // 3
         ("驯鹿，没有驾照。", "Grandma"),                                     // 4
         ("猛的！", "Tingting"), ("走你！", "Tingting"),                      // 5 6
-        ("猛的！", "Rocko"), ("所有的道路！", "Rocko"),                      // 7 8
+        ("猛的！", "Rocko"), ("噜噜噜！", "Rocko"),                      // 7 8
         ("嘿！", "Grandpa"), ("叮当！", "Grandma"), ("哈哈哈哈哈！", "Rocko"), // 9 10 11
         ("叮。", "Tingting"), ("当。", "Tingting"),                          // 12 13  these two sing
         ("大低音！", "Rocko"), ("疯狂鹿！", "Rocko@0.6"), ("快的！", "Tingting"),  // 14-16
@@ -172,7 +172,7 @@ enum Jingle {
     /// Three minutes at 160, and no two drops alike: rage, a wall of bass, four to the floor, Jersey club, then drum and bass.
     /// Counted at 80, so its claps land on two and four next to everything else.
     static func rage(voices given: [[Float]]) -> Sound {
-        let voices = given + (given.count == shouts.count ? [Moxing.tag(), Moxing.tag(pitch: 0.88, from: 1.93)] : []), tag = shouts.count
+        let voices = given + (given.count == shouts.count ? [Moxing.tag(), Moxing.tagShout(), Moxing.tagChop()] : []), tag = shouts.count
         let spb = 60.0 / 160, total = Int((Double(rageBars) * 4 * spb * sampleRate).rounded())
         let empty = [Float](repeating: 0, count: total)
         var drumL = empty, drumR = empty, bass = empty, sub = empty, synthL = empty, synthR = empty, softL = empty, softR = empty, chordL = empty, chordR = empty, voxL = empty, voxR = empty, none = empty
@@ -539,12 +539,36 @@ enum Jingle {
         }
         func echo(_ n: Int, _ beat: Double, _ g: Float, _ speed: Double) { for k in 0..<4 { speak(n, beat + Double(k) * 0.75, g * pow(0.5, Float(k)), speed, pan: k == 0 ? 0 : k % 2 == 0 ? 0.8 : -0.8) } }
 
-        speak(tag, 0, 0.85, 1, dirt: 1.2); speak(0, 8.5, 0.6); stutter(12, 23, 4, 0.5, 0.35); stutter(13, 25, 4, 0.5, 0.35)
+        speak(tag, 0, 0.85, 1, dirt: 1.2)
+        // The tag melts. Its last word is chopped into the build, further away each time, and what's left of the vowel sings the chords.
+        if voices.count > tag + 2, !voices[tag + 2].isEmpty {
+            let chop = voices[tag + 2]
+            for k in 0..<16 {
+                let far = Float(k) / 16, start = Int((13 + Double(k)) * spb * sampleRate), dark = 0.30 * pow(0.09, far), n = Int(0.42 * spb * sampleRate); var low: Float = 0, thin: Float = 0
+                let side: Float = k % 2 == 0 ? -0.6 : 0.6
+                for i in 0..<min(n, chop.count) {
+                    low += (chop[i] - low) * dark; thin += (low - thin) * 0.03
+                    let v = (low - thin) * 0.55 * (1 - 0.45 * far) * min(1, Float(n - i) / 900)
+                    softL[start + i] += v * (1 - max(0, side)); softR[start + i] += v * (1 + min(0, side))
+                }
+            }
+            for (from, length, notes) in [(11.7, 4.3, [-12.0, -8, -5]), (16, 4, [-12, -7, -3]), (20, 4, [-12, -8, -5]), (24, 5, [-10, -5, -1])] {
+                for (n, semis) in notes.enumerated() {
+                    let x = Moxing.sung(hz(semis), length * spb + 0.12), start = Int(from * spb * sampleRate), side = Float(n - 1) * 0.5
+                    for (i, v) in x.enumerated() where start + i < total {
+                        let beat = from + Double(i) / sampleRate / spb, grow = Float(0.07 + 0.17 * min(1, max(0, (beat - 11.7) / 14)))
+                        let g = grow * Float(min(1, Double(i) / 5_000) * min(1, Double(x.count - i) / 5_760))
+                        softL[start + i] += v * g * (1 - max(0, side)); softR[start + i] += v * g * (1 + min(0, side))
+                    }
+                }
+            }
+        }
+        speak(0, 15.4, 0.6)
         sink(5, 29.0, 2.0, 1)                                                   // into the hole: 猛的!
         stutter(5, 39, 4, 0.25, 0.5); echo(6, 47, 0.5, 0.8)
         speak(8, 55, 0.7, 1, dirt: 1.2); gang(6, 9, 62.05, 0.95, 0.9)                     // band stops: 走你!
         gang(9, 9, 66, 0.4); stutter(5, 78, 4, 0.25, 0.5); speak(8, 87, 0.65, 1, dirt: 1.2)
-        speak(2, 97, 0.65); speak(3, 110, 0.6)
+        speak(2, 97, 0.75, 1); speak(3, 110, 0.6)
         // Nobody announces the bass. It just arrives.
         echo(9, 143, 0.45, 0.7); gang(5, 7, 158.05, 0.95, 0.9)
         speak(8, 175, 0.65, 1, dirt: 1.2)
@@ -555,7 +579,7 @@ enum Jingle {
         speak(11, 252, 0.6, 0.7)
         speak(3, 274, 0.55); speak(1, 284, 0.45, 1); speak(15, 300, 1.0, 1, dirt: 1.3, most: 4)                // 疯狂鹿!
         gang(9, 9, 318, 0.45); gang(6, 9, 334.05, 0.95, 0.9); speak(8, 351, 0.65, 1, dirt: 1.2)
-        speak(tag + 1, 397, 0.95, 1, dirt: 1.4, most: 3)                       // 给给
+        speak(tag + 1, 397, 0.95, 1, dirt: 1.3, most: 3)                       // 劲爆舞曲!
         gang(9, 9, 402, 0.5); speak(16, 415, 0.6, 1); stutter(5, 422, 4, 0.25, 0.6); gang(5, 7, 430.05, 0.95, 0.9)
         speak(15, 434, 0.8, 1, dirt: 1.2, most: 5); speak(11, 447, 0.55, 1.1); speak(8, 455, 0.7, 1, dirt: 1.2); stutter(5, 461, 8, 0.25, 0.65)
         for b in stride(from: 466.0, to: 494, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.5) }

@@ -367,8 +367,11 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             var ab = 0.0, aa = 0.0, bb = 0.0; for (p, q) in zip(shaped, heard) { ab += (p - ma) * (q - mb); aa += (p - ma) * (p - ma); bb += (q - mb) * (q - mb) }
             let roll = Moxing.lulu(); check("噜噜噜 is short and safe", roll.count > 40_000 && roll.count < 90_000 && roll.allSatisfy { $0.isFinite && abs($0) <= 1 })
             check("the deer can be understood", ab / (aa * bb).squareRoot() > 0.9 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 }, String(format: "%.2f like the plain voice", ab / (aa * bb).squareRoot()))
-            let mark = Moxing.tag(), low = Moxing.tag(pitch: 0.88, from: 1.93)
-            check("the tag is short, loud and safe", mark.count > 60_000 && mark.count < 200_000 && low.count > 60_000 && low.count < mark.count && mark.allSatisfy { $0.isFinite && abs($0) < 0.98 } && rms(mark) > -14, String(format: "%.1fs, %.1f dB", Double(mark.count) / sampleRate, mark.isEmpty ? 0 : rms(mark)))
+            let mark = Moxing.tag(), low = Moxing.tagShout(), held = Moxing.sung(246.942, 1)
+            check("the tag is short, loud and safe", mark.count > 60_000 && mark.count < 400_000 && low.count > 30_000 && low.count < 48_000 && low.count < mark.count && mark.allSatisfy { $0.isFinite && abs($0) < 0.98 } && rms(mark) > -14, String(format: "%.1fs, %.1f dB", Double(mark.count) / sampleRate, mark.isEmpty ? 0 : rms(mark)))
+            var same: Float = 0, all: Float = 1e-9; let turn = Int((sampleRate / 246.942).rounded())
+            if held.count == 48_000 { for i in 9_600..<14_400 { same += held[i] * held[i + turn]; all += held[i] * held[i] } }
+            check("the end of the tag can sing a B", held.count == 48_000 && held.allSatisfy { $0.isFinite && abs($0) <= 1 } && same / all > 0.8, String(format: "%.2f", same / all))
             // While a pad sounds, the song steps back, and then returns.
             let tune = Deck(), pads = Deck(), mix = Master(); tune.load(tone); tune.setPlaying(true)
             pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
