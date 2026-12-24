@@ -8,20 +8,29 @@ struct HandsArt: View {
     var body: some View {
         Canvas { c, s in
             let gap = 20 * scale, h = s.height - gap, w = (s.width - gap * 3) / 2
-            for i in 0...1 { pad(c, i, CGRect(x: i == 0 ? gap : gap * 2 + w, y: 0, width: w, height: h), s) }
+            let both = StageArt.titles(c, theme, decks, scale, rooms: [0, 1].map { _ in room(CGSize(width: w, height: h)) })
+            for i in 0...1 { pad(c, i, both, CGRect(x: i == 0 ? gap : gap * 2 + w, y: 0, width: w, height: h), s) }
         }
     }
 
     private func circle(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
 
-    private func pad(_ c: GraphicsContext, _ i: Int, _ box: CGRect, _ s: CGSize) {
+    /// How wide a name can be. It sits in the corner below the needle, where the record is already curving away.
+    private func room(_ pad: CGSize) -> CGFloat {
+        let r = radius(pad), top = pad.height - 30 * scale - theme.n("title.size") * scale * 1.02 * CGFloat(theme.n("title.lines").rounded()), down = top - pad.height / 2
+        let edge = down >= r ? 0 : r + 26 * scale + (r * r - max(0, down) * max(0, down)).squareRoot()
+        return pad.width - edge - (26 + 26) * scale
+    }
+    private func radius(_ pad: CGSize) -> CGFloat { min(pad.height * 0.40, pad.width * 0.325) }
+
+    private func pad(_ c: GraphicsContext, _ i: Int, _ both: (size: CGFloat, words: [[String]]), _ box: CGRect, _ s: CGSize) {
         let inward: CGFloat = i == 0 ? 1 : -1, paper = theme.color("record"), ink = theme.color("needle"), deck = theme.deck(i), d = decks[i], trace = traces[i]
         let shape = Path(roundedRect: box, cornerRadius: 34 * scale)
         c.fill(shape, with: .color(paper))
         var p = c; p.clip(to: shape)
 
         // The record, on the outer side, with the pad showing all round it
-        let r = min(box.height * 0.40, box.width * 0.325), mid = CGPoint(x: (i == 0 ? box.minX : box.maxX) + inward * (r + 26 * scale), y: box.midY)
+        let r = radius(box.size), mid = CGPoint(x: (i == 0 ? box.minX : box.maxX) + inward * (r + 26 * scale), y: box.midY)
         p.fill(circle(mid, r), with: .color(deck))
         var t = p; t.translateBy(x: mid.x, y: mid.y); t.rotate(by: .degrees((d.position * 200).truncatingRemainder(dividingBy: 360)))
         for k in 0..<3 { var q = t; q.rotate(by: .degrees(Double(k) * 120)); q.fill(Path(CGRect(x: -r * 0.028, y: -r * 0.93, width: r * 0.056, height: r * (k == 0 ? 0.52 : 0.16))), with: .color(paper)) }
@@ -33,8 +42,8 @@ struct HandsArt: View {
         let needle = CGPoint(x: needleX, y: height(trace.y))
 
         // Name and tempo. They leave when a hand arrives.
-        let room = CGRect(x: i == 0 ? needleX + 56 * scale : box.minX + 26 * scale, y: box.minY, width: (i == 0 ? box.maxX - needleX : needleX - box.minX) - 82 * scale, height: box.height)
-        if trace.calm > 0.01 { name(p, i, room, trace.calm) }
+        let corner = CGRect(x: i == 0 ? box.maxX - 26 * scale - room(box.size) : box.minX + 26 * scale, y: box.minY, width: room(box.size), height: box.height)
+        if trace.calm > 0.01 { name(p, i, both, corner, trace.calm) }
 
         // The line. Thick while the record sounds, thin while it's cut. A still hand is a flat stretch.
         let clock = ProcessInfo.processInfo.systemUptime, pace = Trace.pace * scale, lights = theme.w("stage.line") == "lights"
@@ -130,12 +139,10 @@ struct HandsArt: View {
         c.fill(circle(ring, 34 * u), with: .color(ink)); c.fill(circle(ring, 12 * u), with: .color(paper))
     }
 
-    private func name(_ c: GraphicsContext, _ i: Int, _ room: CGRect, _ calm: Double) {
+    private func name(_ c: GraphicsContext, _ i: Int, _ both: (size: CGFloat, words: [[String]]), _ room: CGRect, _ calm: Double) {
         guard let s = decks[i].sound else { return }
         var c = c; c.opacity = calm
-        let words = StageArt.lines(s.name, Int(theme.n("title.lines").rounded())), size = theme.n("title.size") * scale, big = CGSize(width: 9_000, height: 9_000)
-        let widest = words.map { c.resolve(theme.display.text($0, size)).measure(in: big).width }.max() ?? 1
-        let final = size * min(1, room.width / max(1, widest)), line = final * 1.02, right = i == 1
+        let words = both.words[i], final = both.size, big = CGSize(width: 9_000, height: 9_000), line = final * 1.02, right = i == 1
         let edge = right ? room.minX : room.maxX, bottom = room.maxY - 30 * scale
         for (k, w) in words.enumerated() {
             let t = c.resolve(theme.display.text(w, final).foregroundStyle(theme.color("needle"))), wide = t.measure(in: big).width

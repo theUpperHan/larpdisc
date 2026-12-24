@@ -17,6 +17,8 @@ struct StageArt: View {
                     p.addLines([CGPoint(x: edge, y: 0), CGPoint(x: top, y: 0), CGPoint(x: bottom, y: s.height), CGPoint(x: edge, y: s.height)]); p.closeSubpath()
                 }
             }
+            let tilted = abs(theme.n("title.angle")) > 20
+            let both = StageArt.titles(c, theme, decks, scale, rooms: [seam, s.width - seam].map { tilted ? s.height * 1.12 : $0 * 0.94 })
             for i in 0...1 {
                 var d = c
                 let box = i == 0 ? CGRect(x: 0, y: 0, width: seam, height: s.height) : CGRect(x: seam, y: 0, width: s.width - seam, height: s.height)
@@ -34,7 +36,7 @@ struct StageArt: View {
                 case "vinyl": vinyl(d, i, mid, r, cut: false)
                 default: disc(d, i, mid, r)
                 }
-                title(d, i, box, disc: theme.f("title.knockout") ? circle(mid, r) : nil)
+                title(d, i, box, both, disc: theme.f("title.knockout") ? circle(mid, r) : nil)
                 bpm(d, i, box, s)
                 for f in fingers[i] {
                     let p = CGPoint(x: mid.x + CGFloat(f.x - 0.5) * r * 1.4, y: min(s.height - 30, mid.y - CGFloat(f.y - 0.5) * r * 1.4))
@@ -164,13 +166,27 @@ struct StageArt: View {
         return words
     }
 
-    private func title(_ c: GraphicsContext, _ i: Int, _ box: CGRect, disc: Path?) {
-        guard let s = decks[i].sound else { return }
-        // Fit the name on the lines allowed, then shrink until it's inside.
-        let words = StageArt.lines(s.name, Int(theme.n("title.lines").rounded()))
-        let size = theme.n("title.size") * scale, tilted = abs(theme.n("title.angle")) > 20
-        let probe = words.map { c.resolve(theme.display.text($0, size)).measure(in: CGSize(width: 9_000, height: 9_000)).width }.max() ?? 1
-        let fit = min(1, (tilted ? box.height * 1.12 : box.width * 0.94) / max(1, probe)), final = size * fit, line = final * 0.84
+    /// Both titles in one size, whatever the two names are: the wider one decides. A very long name shrinks the pair
+    /// to half at most, and is cut short after that, so it never makes its neighbour tiny.
+    static func titles(_ names: [String?], lines most: Int, size: CGFloat, rooms: [CGFloat], width: (String, CGFloat) -> CGFloat) -> (size: CGFloat, words: [[String]]) {
+        let words = names.map { $0.map { lines($0, most) } ?? [] }
+        let fit = zip(words, rooms).flatMap { w, room in w.map { room / max(1, width($0, size)) } }.min() ?? 1
+        let final = size * min(1, max(0.5, fit))
+        return (final, zip(words, rooms).map { w, room in w.map { line in
+            guard width(line, final) > room * 1.01 else { return line }
+            var short = line; while !short.isEmpty, width(short + "…", final) > room { short.removeLast() }
+            return short.trimmingCharacters(in: .whitespaces) + "…"
+        } })
+    }
+    static func titles(_ c: GraphicsContext, _ theme: Theme, _ decks: [Deck.View], _ scale: CGFloat, rooms: [CGFloat]) -> (size: CGFloat, words: [[String]]) {
+        titles(decks.map { $0.sound?.name }, lines: Int(theme.n("title.lines").rounded()), size: theme.n("title.size") * scale, rooms: rooms) {
+            c.resolve(theme.display.text($0, $1)).measure(in: CGSize(width: 9_000, height: 9_000)).width
+        }
+    }
+
+    private func title(_ c: GraphicsContext, _ i: Int, _ box: CGRect, _ both: (size: CGFloat, words: [[String]]), disc: Path?) {
+        guard decks[i].sound != nil else { return }
+        let words = both.words[i], final = both.size, line = final * 0.84
         let p = theme.at("title", i), centre = theme.w("title.align") == "center"
         func draw(_ c: GraphicsContext, _ color: Color, _ nudge: CGFloat = 0) {
             var t = c
@@ -187,7 +203,7 @@ struct StageArt: View {
         if theme.f("title.flourish") {
             // A ribbon under the last word: thin, thick, thin, with a curl at the end.
             var t = c; t.translateBy(x: box.minX + box.width * p.x, y: box.height * p.y + CGFloat(words.count) * line + final * 0.02)
-            let w = max(final * 1.6, min(box.width * 0.62, probe * fit)), h = final * 0.16
+            let w = max(final * 1.6, min(box.width * 0.62, words.map { c.resolve(theme.display.text($0, final)).measure(in: CGSize(width: 9_000, height: 9_000)).width }.max() ?? 1)), h = final * 0.16
             let ribbon = Path { q in
                 q.move(to: CGPoint(x: 0, y: h * 0.7))
                 q.addCurve(to: CGPoint(x: w, y: h * 0.1), control1: CGPoint(x: w * 0.3, y: -h * 0.5), control2: CGPoint(x: w * 0.6, y: h * 1.3))
