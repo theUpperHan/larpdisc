@@ -5,13 +5,20 @@
   "base": "Takeover",
   // The look and the sounds travel together in this folder.
   "colors": {
-    "background": "#0b231b", "text": "#ffe6dc", "line": "#1d4335",
-    "a": "#cf142b", "b": "#0f5440", "onA": "#ffd3cb", "onB": "#ffd3cb", "litA": "#ff4a55", "litB": "#46b58a",
-    "record": "#ffd3cb", "needle": "#f4b52e",
-    "key": "#0b231b", "keyText": "#ffe6dc", "accent": "#f4b52e"
+    "background": "#0a2119", "text": "#fff3df", "line": "#1e4435",
+    "a": "#c4121f", "b": "#0f5a3f", "onA": "#ffd98a", "onB": "#ffd98a", "litA": "#ee3a3f", "litB": "#3fae7f",
+    "record": "#fff3df", "needle": "#e9a520",
+    "key": "#0a2119", "keyText": "#fff3df", "accent": "#f0b429"
   },
-  "stage": { "snow": 1 },
-  "record": { "style": "disc", "ink": "on" },
+  "fonts": {
+    // Script for the two titles. The name in the corner stays plain, and so do the controls.
+    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "letters": "title", "spacing": 0 },
+    "wordmark": { "family": "system", "weight": "black", "width": "compressed", "spacing": -0.02 }
+  },
+  "stage": { "beats": false, "snow": 1, "grain": 0.12 },
+  "record": { "style": "disc", "ink": "record" },
+  "title": { "size": 196, "x": 0.045, "y": 0.03, "color": "on", "knockout": true, "snow": 9, "flourish": true },
+  "bpm": { "size": 54 },
 
   // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
   "records": [

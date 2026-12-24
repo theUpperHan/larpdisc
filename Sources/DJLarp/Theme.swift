@@ -68,7 +68,7 @@ struct Theme {
         ("background", "Background"), ("text", "Text"), ("line", "Lines"), ("a", "Deck A"), ("b", "Deck B"), ("onA", "On deck A"), ("onB", "On deck B"),
         ("record", "Record"), ("needle", "Needle"), ("key", "Keys"), ("keyText", "Key text"), ("accent", "Accent"),
         ("litA", "Deck A, lit"), ("litB", "Deck B, lit"),
-    ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + [
+    ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + font("wordmark", "Name") + [
         Setting(path: "stage.split", kind: .choice(["fader", "fixed", "none"]), label: "Colour split"),
         Setting(path: "stage.angle", kind: .number(0...60), label: "Split angle"),
         Setting(path: "stage.beats", kind: .flag, label: "Beat columns"),
@@ -119,7 +119,7 @@ struct Theme {
     let raw: [String: Any]
     var name = "Untitled", author = ""
     var colors: [String: Color] = [:]
-    var display = FontSpec(), body = FontSpec()
+    var display = FontSpec(), body = FontSpec(), wordmark = FontSpec()      // the name in the corner follows the big font unless it has its own
     var numbers: [String: Double] = [:], words: [String: String] = [:], flags: [String: Bool] = [:]
     var slots: [String: Slot] = [:]
     var rows: [String: [[(name: String, width: Double)]]] = [:]
@@ -191,7 +191,7 @@ struct Theme {
         words.merge(base.words) { mine, _ in mine }; flags.merge(base.flags) { mine, _ in mine }; rows.merge(base.rows) { mine, _ in mine }
         let hidden = (raw["layout"] as? [String: Any] ?? [:]).filter { $0.value is NSNull }.keys
         slots.merge(base.slots.filter { !hidden.contains($0.key) }) { mine, _ in mine }
-        display = spec("display"); body = spec("body")
+        display = spec("display"); body = spec("body"); wordmark = words["fonts.wordmark.family"] == nil ? display : spec("wordmark")
     }
     static let fallback: [String: Any]? = try? json(Data(contentsOf: ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp")))
 
@@ -228,7 +228,7 @@ struct Theme {
                 if let t = v as? String, options.contains(t) { words[s.path] = t } else { wrong(s.path, v, "one of \(options.joined(separator: ", "))") }
             }
         }
-        display = spec("display"); body = spec("body")
+        display = spec("display"); body = spec("body"); wordmark = words["fonts.wordmark.family"] == nil ? display : spec("wordmark")
 
         for (part, v) in raw["layout"] as? [String: Any] ?? [:] where !(v is NSNull) {
             guard Theme.parts.contains(part) else { problems.append(Theme.unknown("layout.\(part)", part, Theme.parts)); continue }
