@@ -16,13 +16,13 @@
   "stage": { "scene": "hands", "beats": false },
   "title": { "size": 150, "lines": 2 },
   "bpm": { "size": 46 },
-  "keys": { "style": "block", "align": "center", "radius": 18, "gap": 8, "scale": 1.1, "hints": false, "quiet": true },
+  "keys": { "style": "block", "align": "center", "radius": 18, "gap": 8, "scale": 1.1, "hints": true, "quiet": true },
   "meters": { "style": "bars" },
   "fader": { "style": "handle" },
   "rows": {
-    "keysMix": [["autosync:1.4", "curve", "record:0.8"]],
-    "keysA": [["play:2:1.5", "cue:1:1.5", "sync:1:1.5"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.7", "key:1:0.7", "slip:1:0.7", "cut:1:0.7", "echo:1:0.7"]],
-    "keysB": [["play:2:1.5", "cue:1:1.5", "sync:1:1.5"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.7", "key:1:0.7", "slip:1:0.7", "cut:1:0.7", "echo:1:0.7"]]
+    "keysMix": [["autosync:1.3", "curve", "record:0.9"]],
+    "keysA": [["play:2:1.3", "cue:1:1.3", "sync:1:1.3"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.9", "key:1:0.9", "slip:1:0.9", "cut:1:0.9", "echo:1:0.9"]],
+    "keysB": [["play:2:1.3", "cue:1:1.3", "sync:1:1.3"], ["pad1", "pad2", "pad3", "pad4"], ["loop:1:0.9", "key:1:0.9", "slip:1:0.9", "cut:1:0.9", "echo:1:0.9"]]
   },
   "layout": {
     "stage": [0, 48, 1280, 470],
@@ -30,9 +30,9 @@
     "live": { "frame": [1110, 8, 150, 32], "size": 15 },
     "closeupA": [0, 512, 1280, 42], "closeupB": [0, 558, 1280, 42],
     "keysA": [20, 614, 470, 206], "keysB": [790, 614, 470, 206],
-    "keysMix": [510, 612, 260, 34], "eqA": [512, 656, 122, 104], "eqB": [646, 656, 122, 104], "fader": [510, 772, 260, 44],
+    "keysMix": [510, 612, 260, 50], "eqA": [512, 670, 122, 94], "eqB": [646, 670, 122, 94], "fader": [510, 772, 260, 44],
     "crateA": { "frame": [24, 826, 150, 26], "size": 13 }, "tempoA": [180, 826, 310, 26],
     "overviewA": [510, 827, 126, 24], "overviewB": [644, 827, 126, 24],
-    "tempoB": [790, 826, 310, 26], "crateB": { "frame": [1110, 826, 150, 26], "size": 13 }
+    "tempoB": [790, 826, 310, 26], "crateB": { "frame": [1110, 826, 150, 26], "size": 13, "align": "right" }
   }
 }

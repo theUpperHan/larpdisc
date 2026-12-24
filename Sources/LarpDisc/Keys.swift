@@ -105,6 +105,24 @@ struct KeyGroup: View {
     }
 }
 
+/// The key to press on the keyboard, drawn as one.
+struct KeyMark: View {
+    let text: Text
+    var body: some View {
+        text.fixedSize().padding(.horizontal, 5).padding(.vertical, 0.5).frame(minWidth: 19)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.2).opacity(0.55))
+    }
+}
+
+/// What a control does, in one line. Shows when the pointer rests on it.
+let explained = [
+    "play": "Start or stop this record", "cue": "Back to the start point, stopped", "sync": "Follow the other record's beat",
+    "pad1": "Play this sound, or jump to this spot", "pad2": "Play this sound, or jump to this spot", "pad3": "Play this sound, or jump to this spot", "pad4": "Play this sound, or jump to this spot",
+    "loop": "Repeat the last few beats. Shift halves it", "key": "Change the speed without changing the pitch", "slip": "The song keeps running underneath while you scratch",
+    "cut": "Cuts the sound for you while you scratch: Stab, then Chop", "echo": "Hold for echo", "mute": "Hold for silence",
+    "autosync": "Whichever record joins second matches the first", "curve": "How the fader moves from one record to the other", "record": "Record your set to Music > LarpDisc",
+]
+
 struct KeyCap: View {
     let theme: Theme, name: String, info: KeyInfo, tint: Color, onTint: Color, size: CGSize, lean: CGFloat, scale: CGFloat
     var bare = false
@@ -129,7 +147,12 @@ struct KeyCap: View {
                     Spacer(minLength: 0)
                 }
             } else if theme.w("keys.align") == "center" {
-                HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint } }.padding(.horizontal, lean * 0.62 + 2 + min(9 * scale, theme.n("keys.radius") * scale / 2))
+                let room = size.height > 45 * scale && lean == 0      // enough for the keyboard key under the name
+                Group {
+                    if hints, room { VStack(spacing: 3 * scale) { label; KeyMark(text: hint) } }
+                    else { HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint.opacity(0.75) } } }
+                }
+                .padding(.horizontal, lean * 0.62 + 2 + min(9 * scale, theme.n("keys.radius") * scale / 2))
             } else {
                 HStack(alignment: .top, spacing: 2) { label; Spacer(minLength: 0); if hints { hint } }
                     .padding(.horizontal, 9 * scale).padding(.top, 8 * scale).frame(maxHeight: .infinity, alignment: .top)
@@ -139,5 +162,6 @@ struct KeyCap: View {
         .foregroundStyle(ink)
         .frame(width: max(1, size.width), height: max(1, size.height))
         .contentShape(shape)
+        .help(explained[name] ?? "")
     }
 }

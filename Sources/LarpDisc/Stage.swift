@@ -58,9 +58,10 @@ struct Stage: View {
         case "closeupA", "closeupB": CloseUp(theme: theme, view: decks[i], color: tint, now: now)
         case "overviewA", "overviewB": Overview(theme: theme, deck: booth.decks[i], view: decks[i], tint: tint, now: now)
         case "crateA", "crateB": crate(i, decks[i], slot, size, scale, theme)
-        case "tempoA", "tempoB": TempoSlide(theme: theme, value: decks[i].tempo, tint: tint, scale: scale) { booth.setTempo(i, $0) }
+        case "tempoA", "tempoB": ends(["F", "J"][i], ["R", "U"][i], scale, theme) { TempoSlide(theme: theme, value: decks[i].tempo, tint: tint, scale: scale) { booth.setTempo(i, $0) } }
         case "keysA", "keysB", "keysMix": KeyGroup(booth: booth, themes: themes, group: part, size: size, scale: scale, now: now)
         case "eqA", "eqB": Meters(theme: theme, deck: booth.decks[i], view: decks[i], tint: tint, size: size, scale: scale)
+        case "fader" where theme.w("fader.style") != "split": ends("←", "→", scale, theme) { Fader(booth: booth, theme: theme, scale: scale) }
         case "fader": Fader(booth: booth, theme: theme, scale: scale)
         default: EmptyView()
         }
@@ -70,6 +71,15 @@ struct Stage: View {
         let edge: Alignment = slot.align == "right" ? .trailing : slot.align == "center" ? .center : .leading
         return (display ? theme.wordmark : theme.body).text(s, CGFloat(slot.size ?? 16) * scale).lineLimit(1).minimumScaleFactor(0.6)
             .foregroundStyle(theme.color(slot.color ?? "text")).frame(width: size.width, height: size.height, alignment: edge)
+    }
+
+    /// A slider with the keys that move it at either end.
+    @ViewBuilder private func ends(_ less: String, _ more: String, _ scale: CGFloat, _ theme: Theme, @ViewBuilder _ slider: () -> some View) -> some View {
+        if theme.f("keys.hints") {
+            HStack(spacing: 8 * scale) {
+                KeyMark(text: theme.body.text(less, max(9.5, 12 * scale))); slider(); KeyMark(text: theme.body.text(more, max(9.5, 12 * scale)))
+            }
+        } else { slider() }
     }
 
     private var hint: String {
@@ -90,10 +100,16 @@ struct Stage: View {
                 Button("BPM is double: halve it") { s.fixBeat(scale: 0.5) }
             }
         } label: {
-            theme.body.text("\(i == 0 ? "5" : "6")  \((d.sound?.name ?? "Empty").capitalized)", CGFloat(slot.size ?? 13) * scale).foregroundStyle(theme.color(slot.color ?? "text"))
+            let name = (d.sound?.name ?? "Empty").capitalized, number = i == 0 ? "5" : "6", size = CGFloat(slot.size ?? 13) * scale, mark = KeyMark(text: theme.body.text(number, max(9.5, 12 * scale)))
+            HStack(spacing: 7 * scale) {
+                if theme.f("keys.hints"), theme.f("keys.quiet") {
+                    // The key stays on the outside, so the two corners mirror each other.
+                    if slot.align == "right" { theme.body.text(name, size); mark } else { mark; theme.body.text(name, size) }
+                } else { theme.body.text(number + "  " + name, size) }
+            }.foregroundStyle(theme.color(slot.color ?? "text"))
         }
         .menuStyle(.button).buttonStyle(.plain).lineLimit(1)
-        .frame(width: size.width, height: size.height, alignment: .leading)
+        .frame(width: size.width, height: size.height, alignment: slot.align == "right" ? .trailing : .leading)
     }
 }
 
