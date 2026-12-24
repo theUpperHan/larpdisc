@@ -400,10 +400,10 @@ enum Jingle {
         for bar in 0..<rageBars {
             guard let (part, first) = section(bar) else { continue }
             let at = Double(bar) * 4, k = bar - first, root = roots[(part == 5 ? k + 8 : k) % 16]
-            func low(_ b: Double, _ len: Double, _ up: Double = 0) {
+            func low(_ b: Double, _ len: Double, _ up: Double = 0, g: Float = 1) {
                 guard !silent(at + b) else { return }
                 let f = hz(root + up - 12), hold = len * spb
-                add(&bass, &none, at + b, hold, 1, 0) { t in
+                add(&bass, &none, at + b, hold, g, 0) { t in
                     let phase = f * t + f * 1.4 / 40 * (1 - exp(-t * 40)), s = sin(2 * .pi * phase)
                     // Folded over on itself, so there's a growl even where there's no woofer.
                     let growl = sin(2 * .pi * phase * 2 + 2.6 * s)
@@ -413,8 +413,9 @@ enum Jingle {
             var eighths = true
             switch part {
             case 0:
-                for b in k % 2 == 0 ? [0, 1.5, 3.25] : [0, 0.75, 2.75] { kick(at + b, false, root) }
-                low(0, 1.4); low(1.5, 1.2); low(2.75, 0.4, 12); low(3.25, 0.7)
+                // Every kick has a boom bolted to it. The growl on top is only there for small speakers.
+                for (b, len) in k % 2 == 0 ? [(0, 1.3), (1.5, 0.45), (3.25, 0.7)] : [(0, 0.65), (0.75, 1.1), (2.75, 1.1)] { kick(at + b, false, root); boom(at + b, root, len, 1.05) }
+                low(0, 1.3, g: 0.5); low(1.5, 0.45, g: 0.5); low(2.75, 0.4, 12, g: 0.5); low(3.25, 0.6, g: 0.5)
                 clap(at + 2, 1.15)
                 if k % 8 == 7 { for (j, b) in [3.0, 3.25, 3.5, 3.75].enumerated() { clap(at + b, 0.5 + 0.15 * Float(j)) } }
             case 1:
@@ -476,10 +477,30 @@ enum Jingle {
         func stutter(_ n: Int, _ beat: Double, _ count: Int, _ step: Double, _ g: Float) {
             for k in 0..<count { speak(n, beat + Double(k) * step, g, 0.8 + 0.07 * Double(k), pan: k % 2 == 0 ? -0.5 : 0.5, dirt: 4, most: step * 0.9) }
         }
+        /// 猛的, going down. The voice starts at its own pitch and sinks an octave, and a bass drops through the floor with it.
+        func sink(_ n: Int, _ beat: Double, _ beats: Double, _ g: Float) {
+            guard n < voices.count, voices[n].count > 1_000 else { return }
+            let v = voices[n], top = max(0.01, v.map(abs).max() ?? 1), hold = beats * spb, start = Int(beat * spb * sampleRate)
+            for (from, pan, share) in [(0.92, 0.0, 1.0), (0.90, -0.6, 0.45), (0.94, 0.6, 0.45)] as [(Double, Float, Float)] {
+                var p = 0.0
+                for i in 0..<Int(hold * sampleRate) where start + i < total {
+                    let k = Int(p); guard k + 1 < v.count else { break }
+                    let along = p / Double(v.count), x = tanh((v[k] + (v[k + 1] - v[k]) * Float(p - Double(k))) / top * 2.6) * g * share * Float(min(1, (1 - along) * 12))
+                    voxL[start + i] += x * (1 - max(0, pan)); voxR[start + i] += x * (1 + min(0, pan))
+                    p += from * pow(0.5, along * along * 1.1)          // holds the first syllable, then goes
+                }
+            }
+            var turn = 0.0
+            add(&voxL, &voxR, beat, hold, 0.95 * g, 0.95 * g) { t in
+                turn += (36 + 104 * pow(1 - t / hold, 2.2)) / sampleRate
+                let s = sin(2 * .pi * turn)
+                return Float((tanh(2.8 * s) + 0.25 * sin(4 * .pi * turn)) * edge(t, hold, 60, 14)) * 0.8
+            }
+        }
         func echo(_ n: Int, _ beat: Double, _ g: Float, _ speed: Double) { for k in 0..<4 { speak(n, beat + Double(k) * 0.75, g * pow(0.5, Float(k)), speed, pan: k == 0 ? 0 : k % 2 == 0 ? 0.8 : -0.8) } }
 
         speak(0, 0, 0.6); speak(1, 14, 0.5, 0.9)
-        gang(5, 7, 29.2, 0.95)                                                   // into the hole: 猛的!
+        sink(5, 29.0, 2.3, 1)                                                   // into the hole: 猛的!
         gang(9, 9, 34, 0.5); stutter(5, 39, 4, 0.25, 0.6); echo(6, 46, 0.6, 0.8); speak(10, 50, 0.6, 1.5, pan: -0.6); speak(10, 51, 0.6, 1.2, pan: 0.6); speak(10, 52, 0.6, 0.7)
         speak(8, 55, 0.7, 0.8); gang(6, 9, 62.05, 0.95, 0.9)                     // band stops: 走你!
         gang(9, 9, 66, 0.5); speak(11, 70, 0.6, 1.1, pan: 0.5); stutter(5, 78, 8, 0.25, 0.6); speak(8, 86, 0.7, 0.7)
@@ -487,7 +508,7 @@ enum Jingle {
         gang(14, 14, 125.1, 1, 0.8)                                              // 大低音!
         speak(14, 135, 0.6, 0.6); echo(9, 143, 0.6, 0.6); speak(8, 151, 0.65, 0.65); gang(5, 7, 158.05, 0.95, 0.9)
         speak(11, 163, 0.55, 1.2, pan: -0.5); echo(14, 171, 0.65, 0.7); stutter(5, 182, 8, 0.25, 0.6)
-        speak(4, 193, 0.65); stutter(5, 202, 6, 0.25, 0.55); gang(5, 7, 205.2, 1)       // 猛猛猛猛猛的
+        speak(4, 193, 0.65); stutter(5, 202, 6, 0.25, 0.55); sink(5, 205.0, 2.3, 1)       // 猛猛猛猛猛的
         for b in stride(from: 210.0, to: 236, by: 4) { gang(9, 9, b, 0.45) }
         speak(8, 220, 0.7, 0.75); speak(11, 228, 0.6, 0.8); gang(17, 9, 238.05, 0.95, 0.95)
         for b in stride(from: 242.0, to: 268, by: 4) { gang(b.truncatingRemainder(dividingBy: 8) == 2 ? 5 : 9, 9, b, 0.55) }

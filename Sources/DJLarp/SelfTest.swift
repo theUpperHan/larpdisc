@@ -292,7 +292,7 @@ enum SelfTest {
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
-            check("the second drop is the deep one", deep(32) > deep(8) + 3 && deep(32) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
+            check("the second drop is the deepest and the first comes next", deep(32) > deep(8) + 0.5 && deep(8) > deep(52) + 1.5, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
             check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
