@@ -67,6 +67,8 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ![Christmas](docs/christmas.png)
 
+Here the line is a string of lights. It hangs between the two arms and the song runs along it. Scratch, and each bulb burns as bright as the sound you made.
+
 In December LarpDisc starts in its Christmas pack: snow, two Jingle Bells remixes and a man yelling about a deer. **叮当铃铛** (jingle bells, as a phone would say it) runs three minutes and drops five times: rage, a wall of sub bass, four to the floor, Jersey club with the words 叮 and 当 singing the tune, then drum and bass. **2**, **3** and **4** jump to the first three. Press **N** and all of it is gone, sounds included.
 
 It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.larpdiscpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs and the elk are [CC0 or public domain](workshop/CREDITS.md).

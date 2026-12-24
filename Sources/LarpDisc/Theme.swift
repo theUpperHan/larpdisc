@@ -70,6 +70,8 @@ struct Theme {
         ("litA", "Deck A, lit"), ("litB", "Deck B, lit"),
     ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + font("wordmark", "Name") + [
         Setting(path: "stage.scene", kind: .choice(["records", "hands"]), label: "Picture"),
+        Setting(path: "stage.line", kind: .choice(["ink", "lights"]), label: "Scratch line"),
+        Setting(path: "stage.bulbs", kind: .line, label: "Bulb colours"),
         Setting(path: "stage.split", kind: .choice(["fader", "fixed", "none"]), label: "Colour split"),
         Setting(path: "stage.angle", kind: .number(0...60), label: "Split angle"),
         Setting(path: "stage.beats", kind: .flag, label: "Beat columns"),

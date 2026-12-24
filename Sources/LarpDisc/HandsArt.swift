@@ -21,15 +21,15 @@ struct HandsArt: View {
         var p = c; p.clip(to: shape)
 
         // The record, on the outer side, with the pad showing all round it
-        let r = box.height * 0.40, mid = CGPoint(x: (i == 0 ? box.minX : box.maxX) + inward * (r + 26 * scale), y: box.midY)
+        let r = min(box.height * 0.40, box.width * 0.325), mid = CGPoint(x: (i == 0 ? box.minX : box.maxX) + inward * (r + 26 * scale), y: box.midY)
         p.fill(circle(mid, r), with: .color(deck))
         var t = p; t.translateBy(x: mid.x, y: mid.y); t.rotate(by: .degrees((d.position * 200).truncatingRemainder(dividingBy: 360)))
         for k in 0..<3 { var q = t; q.rotate(by: .degrees(Double(k) * 120)); q.fill(Path(CGRect(x: -r * 0.028, y: -r * 0.93, width: r * 0.056, height: r * (k == 0 ? 0.52 : 0.16))), with: .color(paper)) }
         p.fill(circle(mid, r * 0.27), with: .color(paper)); p.fill(circle(mid, r * 0.05), with: .color(deck))
 
         // The needle sits on the inner rim and rides up and down with the hand
-        let middle = box.minY + box.height * 0.60, reach = box.height * 0.29, needleX = mid.x + inward * r * 0.93
-        func height(_ y: Double) -> CGFloat { middle - reach * CGFloat(tanh(y / 0.17)) }
+        let middle = box.minY + box.height * 0.60, reach = Trace.reach * scale, needleX = mid.x + inward * r * 0.93
+        func height(_ y: Double) -> CGFloat { middle - reach * CGFloat(Trace.swing(y)) }
         let needle = CGPoint(x: needleX, y: height(trace.y))
 
         // Name and tempo. They leave when a hand arrives.
@@ -37,7 +37,7 @@ struct HandsArt: View {
         if trace.calm > 0.01 { name(p, i, room, trace.calm) }
 
         // The line. Thick while the record sounds, thin while it's cut. A still hand is a flat stretch.
-        let clock = ProcessInfo.processInfo.systemUptime, pace = 285 * scale
+        let clock = ProcessInfo.processInfo.systemUptime, pace = Trace.pace * scale, lights = theme.w("stage.line") == "lights"
         var line = Path(), whole = Path(), open = false, drawn = false, stroke = -1
         let dots = trace.dots
         for (k, dot) in dots.enumerated() where dot.n % 2 == 0 {
@@ -53,8 +53,19 @@ struct HandsArt: View {
             open = true
         }
         // Drawn on the table, not on the pad: it runs over the edge until it meets the other hand's.
-        c.stroke(whole, with: .color(ink), style: StrokeStyle(lineWidth: 3 * scale, lineJoin: .round))
-        c.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 15 * scale, lineCap: .butt, lineJoin: .round))
+        if lights {
+            if trace.calm > 0.01 { garland(c, i, from: needle, inward, s, box, trace.calm) }
+            c.stroke(whole, with: .color(wire), style: StrokeStyle(lineWidth: 4 * scale, lineJoin: .round))
+            // Bulbs are fixed to the wire, so they travel with it. Each keeps the sound it was drawn with.
+            for (a, b) in zip(dots, dots.dropFirst()) where a.stroke == b.stroke {
+                let k = (b.along / HandsArt.spacing).rounded(.down); guard k > (a.along / HandsArt.spacing).rounded(.down) else { continue }
+                let x = needleX + inward * CGFloat(clock - b.time) * pace; guard inward * (s.width / 2 - x) > 0 else { continue }
+                bulb(c, CGPoint(x: x, y: height(b.y)), Int(k), b.loud > 0.02 ? 0.3 + 0.7 * b.loud.squareRoot() : 0)
+            }
+        } else {
+            c.stroke(whole, with: .color(ink), style: StrokeStyle(lineWidth: 3 * scale, lineJoin: .round))
+            c.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 15 * scale, lineCap: .butt, lineJoin: .round))
+        }
 
         arm(c, needle, CGPoint(x: needleX - inward * 78 * scale, y: box.minY + 44 * scale), inward, ink, paper)
 
@@ -63,6 +74,49 @@ struct HandsArt: View {
             let q = CGPoint(x: box.minX + CGFloat(f.x) * box.width, y: box.minY + CGFloat(1 - f.y) * box.height)
             p.fill(circle(q, 31 * scale), with: .color(paper)); p.fill(circle(q, 25 * scale), with: .color(ink))
         }
+    }
+
+    // MARK: Lights
+
+    private static let spacing = 50.0
+    private var wire: Color { theme.color("key") }
+    private var bulbs: [Color] {
+        let named = theme.w("stage.bulbs").split(whereSeparator: { " ,".contains($0) }).compactMap { Theme.hex(String($0)) }
+        return named.isEmpty ? [theme.color("accent")] : named
+    }
+
+    /// Nobody scratching: the string hangs from one arm to the other, and the song runs along it.
+    private func garland(_ c: GraphicsContext, _ i: Int, from a: CGPoint, _ inward: CGFloat, _ s: CGSize, _ box: CGRect, _ calm: Double) {
+        var c = c; c.opacity = calm
+        let end = CGPoint(x: s.width / 2, y: box.minY + 118 * scale), steps = 160
+        func at(_ u: CGFloat) -> CGPoint { CGPoint(x: a.x + (end.x - a.x) * u, y: a.y + (end.y - a.y) * u * u + 34 * scale * sin(u * .pi)) }
+        var rope = Path(); rope.move(to: a); for k in 1...steps { rope.addLine(to: at(CGFloat(k) / CGFloat(steps))) }
+        c.stroke(rope, with: .color(wire), style: StrokeStyle(lineWidth: 4 * scale, lineJoin: .round))
+        let d = decks[i], t = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1_000)
+        var length = 0.0, last = a, k = 0
+        for step in 1...steps {
+            let p = at(CGFloat(step) / CGFloat(steps)); length += hypot(p.x - last.x, p.y - last.y) / scale; last = p
+            guard length >= (Double(k) + 0.9) * HandsArt.spacing, abs(end.x - p.x) > 20 * scale else { continue }
+            let level = d.playing ? 0.15 + 0.85 * Trace.loud(d, at: d.position - Double(k) * 0.055) : 0.75 + 0.22 * sin(t * 1.4 + Double(k * 5 + i * 3))
+            bulb(c, p, k + i, level); k += 1
+        }
+    }
+
+    /// A bulb hanging off the wire. Off, it's dark glass; on, it lights the pad around it.
+    private func bulb(_ c: GraphicsContext, _ p: CGPoint, _ k: Int, _ level: Double) {
+        let u = scale, colors = bulbs, color = colors[((k % colors.count) + colors.count) % colors.count], level = min(1, max(0, level)), mid = CGPoint(x: p.x, y: p.y + 19 * u)
+        if level > 0.03 {
+            var g = c; g.blendMode = .plusLighter
+            g.fill(circle(mid, 58 * u), with: .radialGradient(Gradient(colors: [color.opacity(0.55 * level), color.opacity(0.14 * level), color.opacity(0)]), center: mid, startRadius: 0, endRadius: 58 * u))
+        }
+        let glass = Path { q in
+            q.move(to: CGPoint(x: p.x - 7 * u, y: p.y + 6 * u))
+            q.addCurve(to: CGPoint(x: p.x, y: p.y + 36 * u), control1: CGPoint(x: p.x - 17 * u, y: p.y + 20 * u), control2: CGPoint(x: p.x - 8 * u, y: p.y + 32 * u))
+            q.addCurve(to: CGPoint(x: p.x + 7 * u, y: p.y + 6 * u), control1: CGPoint(x: p.x + 8 * u, y: p.y + 32 * u), control2: CGPoint(x: p.x + 17 * u, y: p.y + 20 * u))
+            q.closeSubpath()
+        }
+        c.fill(glass, with: .color(theme.color("record"))); c.fill(glass, with: .color(color.opacity(0.28 + 0.72 * level)))
+        c.fill(Path(CGRect(x: p.x - 7 * u, y: p.y - 4 * u, width: 14 * u, height: 11 * u)), with: .color(wire))
     }
 
     /// The arm from the icon: ring, stem, elbow, head.

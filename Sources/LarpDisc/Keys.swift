@@ -131,7 +131,8 @@ struct KeyCap: View {
         let shape = Slab(lean: lean, radius: theme.n("keys.radius") * scale), lit = own ?? tint
         let plain = style == "text", outline = style == "outline"
         let ink = info.on ? (plain ? lit : onTint) : (own ?? theme.color(bare ? "text" : "keyText"))
-        let big = min(size.height * (plain ? 0.86 : bare ? 0.6 : 0.36), (size.width - lean) * 0.26, 30 * scale) * theme.n("keys.scale")
+        let centered = theme.w("keys.align") == "center" && lean == 0, stacked = centered && size.height > 45 * scale      // room for the keyboard key under the name
+        let big = min(size.height * (plain ? 0.86 : centered && !stacked ? 0.54 : bare ? 0.6 : 0.36), (size.width - lean) * 0.26, 30 * scale) * theme.n("keys.scale")
         let symbol = name == "play" && theme.f("keys.icons") && theme.labels[name] == nil
         let label = symbol ? Text(Image(systemName: info.title == "Pause" ? "pause.fill" : "play.fill")).font(.system(size: max(10, big))) : theme.body.text(title, max(10, big)), hints = theme.f("keys.hints") && !info.hint.isEmpty
         let hint = theme.body.text(info.hint, max(9.5, min(13 * scale, big * 0.62)))
@@ -148,10 +149,10 @@ struct KeyCap: View {
                     Spacer(minLength: 0)
                 }
             } else if theme.w("keys.align") == "center" {
-                let room = size.height > 45 * scale && lean == 0      // enough for the keyboard key under the name
                 Group {
-                    if hints, room { VStack(spacing: 3 * scale) { label; KeyMark(text: hint) } }
-                    else { HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint.opacity(0.75) } } }
+                    if hints, stacked { VStack(spacing: 3 * scale) { label; KeyMark(text: hint) } }
+                    else if centered { HStack(spacing: 6 * scale) { label; if hints { KeyMark(text: hint) } } }
+                    else { HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint } } }
                 }
                 .padding(.horizontal, lean * 0.62 + 2 + min(9 * scale, theme.n("keys.radius") * scale / 2))
             } else {
