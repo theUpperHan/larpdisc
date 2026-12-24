@@ -20,6 +20,7 @@ final class Booth: ObservableObject {
     @Published var lesson = UserDefaults.standard.integer(forKey: "lesson")
 
     let decks = [Deck(), Deck()]
+    var onNextTheme: (() -> Void)?
     private let engine = AVAudioEngine()
     private var source: AVAudioSourceNode?
     private var shelf = [0, 2]         // crate index on each deck
@@ -166,11 +167,11 @@ final class Booth: ObservableObject {
     // MARK: First lesson
 
     static let lessons = [
-        "TWO FINGERS ON THE RIGHT TRACKPAD. SCRATCH IT.",
-        "TAP WITH ONE FINGER TO STOP AND START A RECORD.",
-        "SLIDE ONE FINGER SIDEWAYS. THAT'S THE FILTER.",
-        "HIT 7 8 9 0 FOR NOISES.",
-        "← → DECIDES WHO'S LOUDER.",
+        "Two fingers on the right trackpad. Scratch it.",
+        "Tap with one finger to stop and start a record.",
+        "Slide one finger sideways. That's the filter.",
+        "Hit 7 8 9 0 for noises.",
+        "← → decides who's louder.",
     ]
     private func teach() {
         guard live, lesson < Booth.lessons.count else { return }
@@ -218,13 +219,13 @@ final class Booth: ObservableObject {
         keepInSync()
     }
 
-    /// "B FOLLOWS A", or why not.
+    /// "B follows A", or why not.
     var syncStatus: String {
-        guard let f = follower else { return "EACH DECK ON ITS OWN" }
+        guard let f = follower else { return "Each deck on its own" }
         let v = decks.map(\.view), names = ["A", "B"]
-        if let i = v.firstIndex(where: { $0.sound?.beat == nil }) { return "\(names[i]) HAS NO BEAT TO MATCH" }
-        if !v[1 - f].playing { return "THE NEXT ONE TO PLAY WILL MATCH" }
-        return String(format: "\(names[f]) FOLLOWS \(names[1 - f]) AT %.1f", v[1 - f].sound!.beat!.bpm * v[1 - f].tempo)
+        if let i = v.firstIndex(where: { $0.sound?.beat == nil }) { return "\(names[i]) has no beat to match" }
+        if !v[1 - f].playing { return "The next one to play will match" }
+        return String(format: "\(names[f]) follows \(names[1 - f]) at %.1f", v[1 - f].sound!.beat!.bpm * v[1 - f].tempo)
     }
 
     private func keepInSync(jump: Bool = false) {
@@ -269,7 +270,7 @@ final class Booth: ObservableObject {
         decks[deck].load(sound)
         keepInSync(jump: true)
     }
-    private func nextRecord(_ deck: Int) { put(crate[(shelf[deck] + 1) % crate.count], on: deck) }
+    func nextRecord(_ deck: Int) { put(crate[(shelf[deck] + 1) % crate.count], on: deck) }
 
     func toggleRecording() {
         if recordingSince != nil {
@@ -301,6 +302,16 @@ final class Booth: ObservableObject {
                 }
             }
         }
+    }
+
+    func swapSides() { swapped.toggle(); clearTouches() }
+
+    /// A song or a theme, from wherever: dropped, double-clicked or passed at launch.
+    func open(_ url: URL, deck: Int, themes: ThemeStore) {
+        guard url.pathExtension.lowercased() == "djlarp" else { return load(url, deck: deck) }
+        let said = themes.bring(url)
+        message = said
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in if self?.message == said { self?.message = nil } }
     }
 
     func pickFile(deck: Int) {
@@ -349,7 +360,8 @@ final class Booth: ObservableObject {
             4: { self.decks[1].setKeyLock(!self.decks[1].view.keyLock) },                  // H
             11: { self.toggleAutoSync() },                                                 // B
             9: { self.sharp.toggle() },                                                    // V
-            1: { self.swapped.toggle(); self.clearTouches() },                             // S
+            1: { self.swapSides() },                                                       // S
+            45: { self.onNextTheme?() },                                                   // N
             23: { self.nextRecord(0) }, 22: { self.nextRecord(1) },                        // 5 6
         ]
         if let act = actions[e.keyCode] { if first { act() }; return true }

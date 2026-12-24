@@ -2,7 +2,11 @@
 
 **Two trackpads. Zero turntables. Full commitment to the bit.**
 
-![DJ LARP](docs/screenshot.png)
+![Takeover](docs/takeover.png)
+
+| Blast | 33 |
+|---|---|
+| ![Blast](docs/blast.png) | ![33](docs/33.png) |
 
 Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
 
@@ -57,13 +61,17 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 - **Slip** keeps the track running underneath while you scratch. Let go and it carries on from where it would have been.
 - **Cut mode** works the fader while your hand is on the record. STAB mutes the pull back, CHOP gates in sixteenths.
 - **Pads** land on the same part of the beat, so jumping around never trips the groove.
-- Wrong beat or BPM? Click the record's name to shift or double it.
+- Wrong beat or BPM? Click the record's name in the bottom corner to shift or double it.
+
+## Themes
+
+Press **N** for the next theme or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.djlarp` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).
 
 ## Your own music
 
-Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the record's name to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
+Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the name in the bottom corner to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
 
-Scratch enough and you rise from *HAS A SPOTIFY PLAYLIST* to *HEADLINER (IN MY HEAD)*.
+Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my head)*.
 
 ## Fine print
 

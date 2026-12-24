@@ -1,0 +1,51 @@
+{
+  "djlarp": 1,
+  "name": "Blast",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // The music blows the record apart. Every spike is the track itself.
+  "colors": {
+    "background": "#050505", "text": "#ffffff", "line": "#050505",
+    "a": "#3dff50", "b": "#3dff50", "onA": "#050505", "onB": "#050505",
+    "record": "#ffffff", "needle": "#3dff50",
+    "key": "#050505", "keyText": "#ffffff", "accent": "#3dff50"
+  },
+  "fonts": {
+    "display": { "family": "Helvetica Neue", "weight": "medium", "width": "standard", "letters": "title", "spacing": -0.055 },
+    "body": { "family": "Helvetica Neue", "weight": "medium", "letters": "asis", "spacing": -0.03 }
+  },
+  "stage": { "split": "none", "beats": false },
+  "record": { "style": "burst", "size": 1.1, "x": 0.5, "y": 0.5 },
+  "title": { "size": 116, "lines": 2, "align": "center", "x": 0.5, "y": 0.5, "color": "deck", "knockout": false },
+  "bpm": { "size": 48, "corner": "outside" },
+  "keys": { "style": "text", "flow": "columns", "scale": 1.05 },
+  "meters": { "style": "text" },
+  "fader": { "style": "line" },
+  "closeup": { "bar": 1.5, "space": 1.5 },
+  "rows": {
+    "keysA": [["play", "cue", "sync", "faster", "slower"], ["pad1", "pad2", "pad3", "pad4", "next"], ["loop", "key", "slip", "cut", "echo"]],
+    "keysB": [["loop", "key", "slip", "cut", "echo"], ["pad1", "pad2", "pad3", "pad4", "next"], ["play", "cue", "sync", "faster", "slower"]],
+    "keysMix": [["autosync"], ["curve"], ["record"]]
+  },
+  "layout": {
+    "stage": [0, 44, 1280, 520],
+    "wordmark": { "frame": [84, 10, 150, 30], "size": 18, "color": "accent" },
+    "hint": { "frame": [260, 10, 560, 30], "size": 16 },
+    "rank": { "frame": [830, 10, 240, 30], "size": 16, "align": "right" },
+    "live": { "frame": [1090, 10, 166, 30], "size": 16 },
+    "closeupA": [24, 572, 1232, 20],
+    "closeupB": [24, 594, 1232, 20],
+    "fader": [24, 618, 1232, 32],
+    "keysA": [24, 660, 470, 158],
+    "eqA": [500, 660, 130, 126],
+    "eqB": [656, 660, 130, 126],
+    "keysMix": [500, 788, 290, 32],
+    "keysB": [800, 660, 456, 158],
+    "crateA": { "frame": [24, 826, 200, 26], "size": 14 },
+    "tempoA": [240, 826, 240, 26],
+    "overviewA": [500, 828, 134, 22],
+    "overviewB": [648, 828, 134, 22],
+    "tempoB": [800, 826, 240, 26],
+    "crateB": { "frame": [1056, 826, 200, 26], "size": 14 }
+  }
+}
