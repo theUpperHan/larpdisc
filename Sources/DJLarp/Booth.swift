@@ -89,9 +89,10 @@ final class Booth: ObservableObject {
         let e = Jingle.shouts.count, hype = (0..<4).compactMap { line(e + $0, Booth.english[$0]) }
         if !hype.isEmpty { crate.append(Sounds.kit("HYPE KIT", hype)) }
         crate.append(Sounds.kit("SLEIGH KIT", [Jingle.sleighBells(), Jingle.chime(), line(e + 4, "HO HO"), line(e + 5, "LARPMAS")].compactMap { $0 }))
-        let meng = Sounds.kit("猛的 KIT", [line(7, "猛的"), line(6, "走你"), line(8, "所有的道路"), line(11, "哈哈哈哈")].compactMap { $0 })
+        let meng = Moxing.meng(said)
         crate.append(meng)
-        let voices = (0..<e).map { said[$0]?.left ?? [] }
+        if let kit = Moxing.kit() { crate.append(kit) }
+        let voices = Jingle.voices(said)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let rage = Jingle.rage(voices: voices)
             DispatchQueue.main.async {

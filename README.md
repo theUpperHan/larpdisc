@@ -73,7 +73,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ## Christmas
 
-Two Jingle Bells remixes come with the app. **叮当 猛的** is the tune at 160, screamed by a broken synth, with the Mac reading machine-translated carols. It drops three times: **2** is rage, **3** is jerk, **4** is four kicks to the bar and no shame. **Jingle Bap** is the calm one, at 104. In December the loud one is already on deck A. Hit **7** for 猛的.
+Two Jingle Bells remixes come with the app. **叮当 猛的** is the tune at 160, screamed by a broken synth, with the Mac reading machine-translated carols. It drops three times: **2** is rage, **3** is jerk, **4** is four kicks to the bar and no shame. **Jingle Bap** is the calm one, at 104. In December the loud one is already on deck A. Hit **7** for 猛的 and **0** for a clown laughing Jingle Bells. The next record, **6**, is nothing but laughs, one of them from 1897.
 
 The song is from 1857 and out of copyright. The arrangements are made in code when the app starts: see [Jingle.swift](Sources/DJLarp/Jingle.swift). `DJLarp --export folder` writes them as FLAC.
 
@@ -92,6 +92,6 @@ Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my h
 - Trackpad input uses Apple's private `MultitouchSupport` framework. A macOS update could break it, and it can't go on the App Store.
 - While live, DJ LARP asks macOS to turn off Mission Control and app switching. Some system gestures may still get through; turn them off in System Settings > Trackpad if they do.
 - Bluetooth headphones add delay. Use speakers or a wire.
-- All built-in sounds are synthesised on launch. The Mac says "I am a real DJ" itself.
+- Almost every built-in sound is synthesised on launch, and the Mac does its own talking. The laughs are CC0 recordings: see [credits](sounds/CREDITS.md).
 
 `DJLarp --selftest` checks the record physics. `DJLarp --demo` scratches with ghost hands.

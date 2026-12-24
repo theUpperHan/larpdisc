@@ -293,6 +293,29 @@ enum SelfTest {
             check("jingle plays the tune", wrong == 0, "\(wrong) wrong of \(Jingle.melody.filter { $0.length >= 1 }.count)")
         }
 
+        do {    // the laughs
+            let kit = Moxing.kit(), song = Moxing.carol()
+            check("four laughs, four pads", kit?.hits.count == 4 && kit?.cues.count == 4 && kit?.oneShot == true, String(format: "%.1fs", kit?.seconds ?? 0))
+            // Does the clown hit the notes? Listen in the middle of each "ha".
+            var right = 0, at = 0.0; let eighth = 60.0 / 160 / 2 * 1.05
+            for n in Jingle.melody.prefix(11) {
+                let x = song?.left ?? [], from = Int((at + 0.03) * sampleRate), size = 4_096; at += n.length * eighth
+                guard from + size < x.count else { continue }
+                func power(_ hz: Double) -> Double {
+                    var re = 0.0, im = 0.0
+                    for i in 0..<size { let w = 2 * .pi * hz * Double(i) / sampleRate, v = Double(x[from + i]) * (0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(size))); re += v * cos(w); im += v * sin(w) }
+                    return re * re + im * im
+                }
+                let heard = stride(from: -6.0, through: 14, by: 0.5).max { a, b in power(Jingle.hz(a)) + power(Jingle.hz(a) * 2) < power(Jingle.hz(b)) + power(Jingle.hz(b) * 2) }!
+                if abs(heard - Double(Jingle.semitones(n.step))) <= 1 { right += 1 }
+            }
+            check("the clown can sing", right >= 9, "\(right) of 11 notes")
+            let word = Sounds.ahh().left, plain = Sound(name: "A", left: word), big = Moxing.bellow("B", word, kick: true)!
+            let both = Sounds.kit("K", [big, plain], levels: [0.98, 0.62], loud: true)
+            func rms(_ h: (start: Double, end: Double)) -> Float { let s = both.left[Int(h.start * sampleRate)..<Int((h.start + 0.35) * sampleRate)]; return (s.reduce(0) { $0 + $1 * $1 } / Float(s.count)).squareRoot() }
+            check("猛的 is louder than the rest", rms(both.hits[0]) > 2 * rms(both.hits[1]), String(format: "%.1f dB up", 20 * log10(rms(both.hits[0]) / rms(both.hits[1]))))
+        }
+
         // Themes
         func theme(_ text: String) -> (Theme?, [String]) {
             do {

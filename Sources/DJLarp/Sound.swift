@@ -18,7 +18,7 @@ final class Sound {
     /// Short records without a beat play once and stop, like a sampler pad.
     let oneShot: Bool
 
-    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil, loud hot: Bool = false) {
+    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil, loud hot: Bool = false, hits given: [(start: Double, end: Double)]? = nil) {
         self.padNames = padNames
         let right = right ?? left
         self.name = name; self.left = left; self.right = right
@@ -40,7 +40,7 @@ final class Sound {
         trim = loud > 0.0001 ? min(3, max(hot ? 0.85 : 0.3, 0.26 / loud)) : 1       // some records are supposed to be too loud
 
         var hits: [(start: Double, end: Double)] = []
-        if beat == nil, left.count < Int(20 * sampleRate) {
+        if let given { hits = given } else if beat == nil, left.count < Int(20 * sampleRate) {
             let floor = (detail.max() ?? 0) * 0.05
             var start: Int?, quiet = 0
             for i in 0...n {

@@ -112,8 +112,10 @@ enum Export {
         }
         hype.say(Jingle.shouts) { said in
             print("voices:", said.map { $0.map { "\($0.name) \(String(format: "%.1fs", $0.seconds))" } ?? "missing" })
-            save(Jingle.rage(voices: said.map { $0?.left ?? [] }), "jingle-rage")
+            save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage")
             save(Jingle.record(), "jingle-bap")
+            save(Moxing.meng(said), "meng-kit")
+            if let k = Moxing.kit() { save(k, "moxing-kit") }
             exit(0)
         }
         RunLoop.main.run(); exit(1)

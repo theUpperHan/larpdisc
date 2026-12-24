@@ -4,11 +4,17 @@ import AVFoundation
 enum Sounds {
     static func builtIns() -> [Sound] { [beat(), house(), kit("SCRATCH KIT", [ahh(), stab(), zap(), airhorn()]), siren()] }
 
-    /// Several sounds on one record, with gaps. Each one gets a pad.
-    static func kit(_ name: String, _ parts: [Sound]) -> Sound {
+    /// Several sounds on one record, with gaps. Each one gets a pad. `levels` makes some louder than others.
+    static func kit(_ name: String, _ parts: [Sound], levels: [Float] = [], loud: Bool = false) -> Sound {
         let gap = [Float](repeating: 0, count: Int(0.2 * sampleRate))
-        return Sound(name: name, left: Array(parts.map { normalise($0.left, 0.8) + gap }.joined()),
-                     padNames: parts.map { $0.name.uppercased().filter { $0.isLetter || $0 == " " } })
+        var all: [Float] = [], hits: [(start: Double, end: Double)] = []
+        for (i, p) in parts.enumerated() {
+            let start = Double(all.count) / sampleRate
+            all += normalise(p.left, i < levels.count ? levels[i] : 0.8)
+            hits.append((start, Double(all.count) / sampleRate + 0.02))
+            all += gap
+        }
+        return Sound(name: name, left: all, padNames: parts.map { $0.name.uppercased().filter { $0.isLetter || $0.isNumber || $0 == " " } }, loud: loud, hits: hits)
     }
 
     private static func normalise(_ x: [Float], _ peak: Float = 0.85) -> [Float] {

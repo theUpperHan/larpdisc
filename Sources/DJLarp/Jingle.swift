@@ -153,6 +153,11 @@ enum Jingle {
         ("嘿！", "Grandpa"), ("叮当！", "Grandma"), ("哈哈哈哈哈！", "Rocko"), // 9 10 11
     ]
 
+    /// What the remix shouts with. The last line gives way to a real laughing box.
+    static func voices(_ said: [Sound?]) -> [[Float]] {
+        (0..<shouts.count).map { $0 == 11 && !Moxing.box.isEmpty ? Moxing.box : said[$0]?.left ?? [] }
+    }
+
     static let rageBars = 68
     static let rageDrops = [8, 32, 52]        // bars
 

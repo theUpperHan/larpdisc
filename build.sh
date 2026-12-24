@@ -6,6 +6,7 @@ swift build -c release
 app="build/DJ LARP.app"
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Themes"
 cp themes/*.djlarp "$app/Contents/Resources/Themes/"
+mkdir -p "$app/Contents/Resources/Sounds"; cp sounds/*.flac "$app/Contents/Resources/Sounds/"
 cp "$(swift build -c release --show-bin-path)/DJLarp" "$app/Contents/MacOS/DJLarp"
 cat > "$app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
