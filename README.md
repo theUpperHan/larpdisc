@@ -4,21 +4,29 @@
 
 **Two trackpads. Zero turntables. Full commitment to the bit.**
 
-[![Manual: connect a trackpad, open your music and press Return, tap to play, two fingers to scratch, both hands together](docs/manual-en.png)](docs/manual-en.pdf)
+### Two trackpads
+
+[![Manual for two trackpads: connect the second one, open your music and press Return, tap to play, two fingers to scratch, a hand on each](docs/manual-en.png)](docs/manual-en.pdf)
 
 Print it: [English](docs/manual-en.pdf) · [中文](docs/manual-zh.pdf)
 
-Only got the one trackpad? Both hands fit on it: [English](docs/manual-one-en.pdf) · [中文](docs/manual-one-zh.pdf)
+### One trackpad
 
-![Default](docs/default.png)
+[![Manual for one trackpad: press L to split it down the middle, open your music and press Return, tap to play, two fingers to scratch, a hand on each half](docs/manual-one-en.png)](docs/manual-one-en.pdf)
+
+Print it: [English](docs/manual-one-en.pdf) · [中文](docs/manual-one-zh.pdf)
+
+## What it does
+
+![Two hands scratching, one on each trackpad](docs/default.png)
 
 The two pads on screen are the two pads on your desk. Touch one and the arm draws what your hand does. The line is thick while the record sounds and thin while you cut it. Scratch with both and the two lines run to the middle.
 
-Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
+Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*. Got two external trackpads? LarpDisc uses those and leaves the built-in one alone.
 
-Got two external trackpads? LarpDisc uses those and leaves the built-in one alone.
+![Two hands scratching on one trackpad, split down the middle](docs/one-pad.png)
 
-Only have one trackpad? The left half is deck A and the right half is deck B. You are still a DJ. The switch at the top of the window, or **L**, puts both hands on one pad even when you have two.
+Only have one trackpad? The left half is one record and the right half is the other. You are still a DJ. This happens by itself when there's just one, and the switch at the top of the window, or **L**, does it when there are two. A finger keeps its side until you lift it, so a long scratch can cross the line.
 
 ## Run it
 
@@ -71,7 +79,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ## Christmas
 
-![Christmas](docs/christmas.png)
+![Two hands scratching out strings of Christmas lights](docs/christmas.png)
 
 Here the line is a string of lights. It hangs between the two arms and the song runs along it. Scratch, and each bulb burns as bright as the sound you made.
 
