@@ -4,23 +4,9 @@
 
 **Two trackpads. Zero turntables. Full commitment to the bit.**
 
-![Takeover](docs/takeover.png)
+![Default](docs/default.png)
 
-| Blast | 33 |
-|---|---|
-| ![Blast](docs/blast.png) | ![33](docs/33.png) |
-
-| Studio | Kronberg | Riso |
-|---|---|---|
-| ![Studio](docs/studio.png) | ![Kronberg](docs/kronberg.png) | ![Riso](docs/riso.png) |
-
-| Acid | Pocket | Oxblood |
-|---|---|---|
-| ![Acid](docs/acid.png) | ![Pocket](docs/pocket.png) | ![Oxblood](docs/oxblood.png) |
-
-| Tomato | Bottle |
-|---|---|
-| ![Tomato](docs/tomato.png) | ![Bottle](docs/bottle.png) |
+The two pads on screen are the two pads on your desk. Touch one and the arm draws what your hand does. The line is thick while the record sounds and thin while you cut it. Scratch with both and the two lines run to the middle.
 
 Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
 
@@ -87,7 +73,7 @@ It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `t
 
 ## Themes
 
-Press **N** for the next theme or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.larpdisc` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).
+There are two: the default and Christmas. Press **N** to switch, or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.larpdisc` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).
 
 ## Your own music
 

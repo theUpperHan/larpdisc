@@ -61,7 +61,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") }).prefix(2).enumerated() {
             booth.open(URL(fileURLWithPath: path), deck: deck, themes: themes)
         }
-        if args.contains("--demo") { booth.demo() }
+        if args.contains("--demo") { DispatchQueue.main.asyncAfter(deadline: .now() + (args.contains("--both") ? 1.5 : 0)) { self.booth.demo(both: args.contains("--both"), chop: args.contains("--chop")) } }   // both hands wait for a pack's records
         if let i = args.firstIndex(of: "--shot"), i + 1 < args.count { shoot(args[i + 1]) }
     }
     /// `--demo --shot out.png`: silent, saves a picture of the window, quits.

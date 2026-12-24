@@ -69,6 +69,7 @@ struct Theme {
         ("record", "Record"), ("needle", "Needle"), ("key", "Keys"), ("keyText", "Key text"), ("accent", "Accent"),
         ("litA", "Deck A, lit"), ("litB", "Deck B, lit"),
     ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + font("wordmark", "Name") + [
+        Setting(path: "stage.scene", kind: .choice(["records", "hands"]), label: "Picture"),
         Setting(path: "stage.split", kind: .choice(["fader", "fixed", "none"]), label: "Colour split"),
         Setting(path: "stage.angle", kind: .number(0...60), label: "Split angle"),
         Setting(path: "stage.beats", kind: .flag, label: "Beat columns"),
@@ -105,6 +106,7 @@ struct Theme {
         Setting(path: "keys.radius", kind: .number(0...40), label: "Key corners"),
         Setting(path: "keys.gap", kind: .number(0...20), label: "Key gap"),
         Setting(path: "keys.scale", kind: .number(0.4...2), label: "Key text size"),
+        Setting(path: "keys.quiet", kind: .flag, label: "No boxes on the last row"),
         Setting(path: "keys.hints", kind: .flag, label: "Show shortcuts"),
         Setting(path: "meters.style", kind: .choice(["bars", "knobs", "text"]), label: "EQ style"),
         Setting(path: "fader.style", kind: .choice(["split", "line", "handle"]), label: "Fader style"),
@@ -122,7 +124,7 @@ struct Theme {
     var display = FontSpec(), body = FontSpec(), wordmark = FontSpec()      // the name in the corner follows the big font unless it has its own
     var numbers: [String: Double] = [:], words: [String: String] = [:], flags: [String: Bool] = [:]
     var slots: [String: Slot] = [:]
-    var rows: [String: [[(name: String, width: Double)]]] = [:]
+    var rows: [String: [[(name: String, width: Double, height: Double)]]] = [:]
     var labels: [String: String] = [:], keyColors: [String: Color] = [:]
 
     func n(_ p: String) -> CGFloat { CGFloat(numbers[p] ?? 0) }
@@ -248,7 +250,9 @@ struct Theme {
                 line.prefix(12).compactMap { item in
                     let bits = item.split(separator: ":"), key = String(bits.first ?? "")     // "play:2" is a double-width play
                     guard Theme.keyNames.contains(key) else { problems.append(Theme.unknown("rows.\(group)", key, Theme.keyNames)); return nil }
-                    return (key, min(10, max(0.2, bits.count > 1 ? Double(bits[1]) ?? 1 : 1)))
+                    // "play:2:1.5" also makes its row half as tall again
+                    func size(_ k: Int) -> Double { min(10, max(0.2, bits.count > k ? Double(bits[k]) ?? 1 : 1)) }
+                    return (key, size(1), size(2))
                 }
             }.filter { !$0.isEmpty }
         }

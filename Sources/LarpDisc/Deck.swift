@@ -14,6 +14,7 @@ final class Deck {
         var pads: [Double?] = [nil, nil, nil, nil]
         var loop: Loop?
         var slip = false, cut = Cut.off, filter = 0.0, eq = [0.0, 0.0, 0.0], muted = false, echo = false, keyLock = true
+        var shut = false       // turned all the way down right now, by the fader, a cut or mute
     }
     struct Loop: Equatable { var start: Double, length: Double }
 
@@ -25,7 +26,7 @@ final class Deck {
     private var retired: [Sound] = []      // so the audio thread never frees a buffer
     // Audio thread only.
     private var now = View(), speed = 1.0, filterTarget = 0.0, echoDelay = 0.4, chop = 8.0
-    private var position = 0.0, velocity = 0.0, target = 0.0, ghost = 0.0, stopAt: Double?
+    private var position = 0.0, velocity = 0.0, target = 0.0, ghost = 0.0, stopAt: Double?, shutNow = false
     private var gain: Float = 0, gainTarget: Float = 1, clock = 0.0
     private var lastL: Float = 0, lastR: Float = 0, clickL: Float = 0, clickR: Float = 0, jumped = false
     /// True while a pad or a scratch from a kit is sounding. The other deck makes room for it.
@@ -129,7 +130,7 @@ final class Deck {
             speed = now.tempo * (1 + nudge)
             filterTarget = max(-1, min(1, now.filter + sweep)); echoDelay = echoSeconds; chop = chopHz
             gainTarget = now.muted ? 0 : level
-            state.position = position / sampleRate; state.speed = velocity / sampleRate; state.reversals = reversals
+            state.position = position / sampleRate; state.speed = velocity / sampleRate; state.reversals = reversals; state.shut = shutNow
             os_unfair_lock_unlock(&lock)
         }
         guard let s = now.sound, s.left.count > 4, frames <= bufL.count else { return }
@@ -200,6 +201,7 @@ final class Deck {
                 case .chop: if (clock * chop).truncatingRemainder(dividingBy: 1) > 0.55 { wanted = 0 }
                 }
             }
+            if i == 0 { shutNow = gainTarget < 0.02 || (now.held && ((now.cut == .stab && velocity < 0) || (now.cut == .chop && (clock * chop).truncatingRemainder(dividingBy: 1) > 0.55))) }
             gain += (wanted - gain) * 0.012
             let base = position.rounded(.down)
             let f = Float(position - base)

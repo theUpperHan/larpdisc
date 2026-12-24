@@ -47,6 +47,7 @@ struct Stage: View {
     @ViewBuilder private func view(_ part: String, _ slot: Slot, _ size: CGSize, _ scale: CGFloat, _ theme: Theme, _ decks: [Deck.View], _ fingers: [[Finger]], _ now: Date) -> some View {
         let i = part.hasSuffix("B") ? 1 : 0, tint = theme.lit(i)
         switch part {
+        case "stage" where theme.w("stage.scene") == "hands": HandsArt(theme: theme, decks: decks, traces: booth.traces, fingers: fingers, now: now, scale: scale)
         case "stage": StageArt(theme: theme, decks: decks, levels: Booth.levels(booth.fader, sharp: booth.sharp), fingers: fingers, now: now, scale: scale)
         case "wordmark": words(theme.w("wordmark.text"), slot, size, scale, theme, display: true)
         case "hint": words(hint, slot, size, scale, theme)

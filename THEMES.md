@@ -23,7 +23,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 
 **Don't want to write files?** Press ⌘E. Every setting has a control, and you can drag things around the stage. Save makes the file for you, ready to send to someone.
 
-**N** steps through your themes and packs, even while live.
+**N** steps through the two built-in looks and whatever you've added, even while live.
 
 ## Colours
 
@@ -56,6 +56,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 
 | Setting | Values |
 |---|---|
+| `stage.scene` | `records`: colour fields and big titles, everything below. `hands`: two trackpads, and the arm draws your scratches. It uses `record` for the pads, `needle` for the arm and the line, and ignores the split, record and title position settings. |
 | `stage.split` | `fader`: the louder deck takes over the screen. `fixed`: half each. `none` |
 | `stage.angle` | 0 to 60 degrees |
 | `stage.beats` | Four columns that count the beat |
@@ -85,13 +86,14 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `keys.align` | `left` or `center` |
 | `keys.slant` | 0 to 45 degrees |
 | `keys.radius`, `keys.gap`, `keys.scale` | Corners, space, text size |
+| `keys.quiet` | No boxes on the last row until a key is lit |
 | `keys.hints` | Show the keyboard shortcuts |
 | `keys.labels` | Rename keys: `{ "echo": "WOOO" }` |
 | `keys.colors` | Colour one key: `{ "echo": "#ff8800" }` |
 | `meters.style` | `bars`, `knobs`, `text` |
 | `fader.style` | `split`, `line`, `handle` |
 
-`rows` decides which keys go where. There are three groups, `keysA`, `keysB` and `keysMix`. Leave keys out, repeat them, reorder them. `"play:2"` is twice as wide.
+`rows` decides which keys go where. There are three groups, `keysA`, `keysB` and `keysMix`. Leave keys out, repeat them, reorder them. `"play:2"` is twice as wide. `"play:2:1.5"` also makes its row half as tall again.
 
 ```json
 "rows": {
