@@ -1,16 +1,16 @@
-# Making a DJ LARP theme or pack
+# Making a LarpDisc theme or pack
 
-A theme is one text file ending in `.djlarp`. It can change every colour, font, key, record and position on the screen. It's JSON, with comments and trailing commas allowed. Themes hold settings only: nothing in one can run, and opening a stranger's theme can't do anything but look ugly.
+A theme is one text file ending in `.larpdisc`. It can change every colour, font, key, record and position on the screen. It's JSON, with comments and trailing commas allowed. Themes hold settings only: nothing in one can run, and opening a stranger's theme can't do anything but look ugly.
 
 The themes that ship with the app are made with this same format. Open [`themes/`](themes) and copy one.
 
 ## Start here
 
-Save this as `Pink.djlarp` and double-click it, or drop it on the window:
+Save this as `Pink.larpdisc` and double-click it, or drop it on the window:
 
 ```json
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Pink",
   "base": "Blast",
   "colors": { "a": "#ff00aa", "b": "#00d0ff" }
@@ -19,7 +19,7 @@ Save this as `Pink.djlarp` and double-click it, or drop it on the window:
 
 Anything you leave out comes from `base`. That can be `Takeover` (the default) or any other theme you have, by name.
 
-**The app updates as you save.** Installed themes live in `~/Library/Application Support/DJ LARP/Themes`. Open yours in any editor, save, and the screen changes within a second. Get something wrong and DJ LARP says what, suggests a fix and carries on.
+**The app updates as you save.** Installed themes live in `~/Library/Application Support/LarpDisc/Themes`. Open yours in any editor, save, and the screen changes within a second. Get something wrong and LarpDisc says what, suggests a fix and carries on.
 
 **Don't want to write files?** Press ⌘E. Every setting has a control, and you can drag things around the stage. Save makes the file for you, ready to send to someone.
 
@@ -121,11 +121,11 @@ Parts: `stage` `wordmark` `hint` `rank` `live` `closeupA` `closeupB` `overviewA`
 
 ## Packs: a look that brings its own sounds
 
-A pack is a folder ending in `.djlarpack`. Finder shows it as one file. Inside is a theme called `theme.djlarp` and whatever sound files it uses:
+A pack is a folder ending in `.larpdiscpack`. Finder shows it as one file. Inside is a theme called `theme.larpdisc` and whatever sound files it uses:
 
 ```
-Christmas.djlarpack
-  theme.djlarp
+Christmas.larpdiscpack
+  theme.larpdisc
   sounds/jingle-rage.m4a
   sounds/meng.flac
 ```
@@ -146,7 +146,7 @@ The theme gets two more entries. `records` is what goes in the crate. `start` is
 "start": ["My Song", "My Kit"]
 ```
 
-- **A song** has one file. Its pads are places in it, in seconds. Leave out `bpm` and DJ LARP works it out. `first` is the first beat, in seconds.
+- **A song** has one file. Its pads are places in it, in seconds. Leave out `bpm` and LarpDisc works it out. `first` is the first beat, in seconds.
 - **A kit** has one file per pad, up to four. `level` is 0.05 to 1.
 - `"loud": true` lets a record ignore the automatic levelling.
 - FLAC, WAV, MP3, M4A and AIFF all work. Files must be inside the folder.
@@ -157,4 +157,4 @@ You can also swap one pad without making a pack: right-click a pad on a kit and 
 
 ## Have an AI make one
 
-Paste this page into a chat, describe the look you want and ask for a `.djlarp` file.
+Paste this page into a chat, describe the look you want and ask for a `.larpdisc` file.

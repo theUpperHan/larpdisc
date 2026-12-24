@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Studio",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   // For work. Waveforms first, everything else quiet.
   "colors": {
     "background": "#17181a", "text": "#d5d7da", "line": "#303236",

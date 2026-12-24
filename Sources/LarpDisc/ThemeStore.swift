@@ -7,7 +7,7 @@ final class ThemeStore: ObservableObject {
     struct Entry: Identifiable {
         let id: String, name: String, url: URL, builtIn: Bool
         /// The folder, when this theme brings sounds along.
-        var pack: URL? { url.lastPathComponent == "theme.djlarp" ? url.deletingLastPathComponent() : nil }
+        var pack: URL? { Pack.themeNames.contains(url.lastPathComponent) ? url.deletingLastPathComponent() : nil }
     }
     /// Called with the pack folder and its file whenever a theme goes on. Nil for a theme without sounds.
     var onPack: ((URL?, [String: Any]) -> Void)? { didSet { tellPack() } }
@@ -26,16 +26,27 @@ final class ThemeStore: ObservableObject {
     private var watcher: Timer?
     private var undo: [[String: Any]] = []
 
-    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("DJ LARP/Themes")
+    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LarpDisc/Themes")
     static var builtInFolder: URL {
         let bundled = Bundle.main.resourceURL?.appendingPathComponent("Themes")
         if let bundled, FileManager.default.fileExists(atPath: bundled.path) { return bundled }
         return URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("themes")
     }
 
+    /// Brings along what the app kept under its old name: settings, installed themes and recordings.
+    static func moveIn(home: URL = FileManager.default.homeDirectoryForCurrentUser, from old: UserDefaults? = UserDefaults(suiteName: "com.theupperhan.djlarp"), to new: UserDefaults = .standard) {
+        let fm = FileManager.default
+        for place in ["Library/Application Support", "Music"] {
+            let before = home.appendingPathComponent(place + "/DJ LARP"), after = home.appendingPathComponent(place + "/LarpDisc")
+            if fm.fileExists(atPath: before.path), !fm.fileExists(atPath: after.path) { try? fm.moveItem(at: before, to: after) }
+        }
+        for key in ["theme", "lesson"] where new.object(forKey: key) == nil { if let v = old?.object(forKey: key) { new.set(v, forKey: key) } }
+    }
+
     init() {
+        ThemeStore.moveIn()
         var ignored: [String] = []
-        theme = Theme((try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp"))) ?? [:], problems: &ignored)
+        theme = Theme((try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc"))) ?? [:], problems: &ignored)
         scan()
         show(UserDefaults.standard.string(forKey: "theme") ?? (Calendar.current.component(.month, from: Date()) == 12 ? "Christmas" : "takeover"))
         // Saving in a text editor shows up here within a second.
@@ -46,7 +57,7 @@ final class ThemeStore: ObservableObject {
     static func complete(_ url: URL, depth: Int = 0) throws -> [String: Any] {
         guard depth < 5 else { throw Theme.Problem("These themes are based on each other in a circle.") }
         let own = try Theme.json(Data(contentsOf: url))
-        let isRoot = url.lastPathComponent == "takeover.djlarp" && url.deletingLastPathComponent().path == builtInFolder.path
+        let isRoot = url.lastPathComponent == "takeover.larpdisc" && url.deletingLastPathComponent().path == builtInFolder.path
         if isRoot { return own }
         let base = own["base"] as? String ?? "takeover"
         guard let found = find(base, not: url) else { throw Theme.Problem("It builds on a theme called \"\(base)\", which isn't here.") }
@@ -66,16 +77,16 @@ final class ThemeStore: ObservableObject {
         ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
             .compactMap { u -> URL? in
                 switch u.pathExtension.lowercased() {
-                case "djlarp": return u
-                case "djlarpack": let t = u.appendingPathComponent("theme.djlarp"); return FileManager.default.fileExists(atPath: t.path) ? t : nil
+                case "larpdisc", "djlarp": return u
+                case "larpdiscpack", "djlarpack": return Pack.theme(in: u)
                 default: return nil
                 }
             }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    /// "Christmas" for both Christmas.djlarp and Christmas.djlarpack/theme.djlarp
+    /// "Christmas" for both Christmas.larpdisc and Christmas.larpdiscpack/theme.larpdisc
     private static func stem(_ url: URL) -> String {
-        (url.lastPathComponent == "theme.djlarp" ? url.deletingLastPathComponent() : url).deletingPathExtension().lastPathComponent
+        (Pack.themeNames.contains(url.lastPathComponent) ? url.deletingLastPathComponent() : url).deletingPathExtension().lastPathComponent
     }
 
     static func builtInThemes() -> [Theme] { files(builtInFolder).compactMap { u in var p: [String] = []; return (try? complete(u)).map { Theme($0, problems: &p) } } }
@@ -120,12 +131,13 @@ final class ThemeStore: ObservableObject {
     /// Checks a theme, copies it into the themes folder and puts it on. Themes hold settings only: nothing in one can run.
     @discardableResult func bring(_ url: URL) -> String {
         do {
-            if url.pathExtension.lowercased() == "djlarpack" {
-                let own = try Theme.json(Data(contentsOf: url.appendingPathComponent("theme.djlarp"))), name = own["name"] as? String ?? "Pack"
+            if ["larpdiscpack", "djlarpack"].contains(url.pathExtension.lowercased()) {
+                guard let theme = Pack.theme(in: url) else { throw Theme.Problem("There's no theme inside.") }
+                let own = try Theme.json(Data(contentsOf: theme)), name = own["name"] as? String ?? "Pack"
                 try FileManager.default.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
                 var to = url
                 if url.standardizedFileURL.deletingLastPathComponent().path != ThemeStore.folder.standardizedFileURL.path {
-                    to = ThemeStore.free(ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(name, "djlarpack")))
+                    to = ThemeStore.free(ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(name, "larpdiscpack")))
                     try Pack.install(url, to: to)
                 }
                 scan(); show("user/" + to.deletingPathExtension().lastPathComponent)
@@ -145,7 +157,7 @@ final class ThemeStore: ObservableObject {
             return "\(url.lastPathComponent): \(error.localizedDescription)"
         }
     }
-    static func fileName(_ s: String, _ kind: String = "djlarp") -> String {
+    static func fileName(_ s: String, _ kind: String = "larpdisc") -> String {
         let safe = String(s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || " -_".unicodeScalars.contains($0) }.map(Character.init)).trimmingCharacters(in: .whitespaces)
         return (safe.isEmpty ? "Theme" : String(safe.prefix(50))) + ".\(kind)"
     }
@@ -158,7 +170,7 @@ final class ThemeStore: ObservableObject {
     }
     func choose() -> String? {
         let p = NSOpenPanel()
-        p.allowedContentTypes = [UTType(filenameExtension: "djlarp") ?? .json, UTType(filenameExtension: "djlarpack") ?? .package]
+        p.allowedContentTypes = [UTType(filenameExtension: "larpdisc") ?? .json, UTType(filenameExtension: "larpdiscpack") ?? .package]
         return p.runModal() == .OK ? p.url.map { bring($0) } : nil
     }
 
@@ -186,13 +198,13 @@ final class ThemeStore: ObservableObject {
     /// Saves over your own theme. A built-in one becomes a new copy.
     func save(as name: String? = nil) throws {
         try FileManager.default.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
-        var raw = theme.raw; raw["djlarp"] = Theme.version; raw["base"] = nil
+        var raw = theme.raw; raw["larpdisc"] = Theme.version; raw["djlarp"] = nil; raw["base"] = nil
         var url = entry?.url
         if name != nil || entry?.builtIn != false {
             let wanted = name ?? "My \(theme.name)"
             raw["name"] = wanted
-            url = ThemeStore.free(ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(wanted, entry?.pack == nil ? "djlarp" : "djlarpack")))
-            if let pack = entry?.pack, let to = url { try Pack.install(pack, to: to); url = to.appendingPathComponent("theme.djlarp") }
+            url = ThemeStore.free(ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(wanted, entry?.pack == nil ? "larpdisc" : "larpdiscpack")))
+            if let pack = entry?.pack, let to = url { try Pack.install(pack, to: to); url = to.appendingPathComponent("theme.larpdisc") }
         }
         guard let url else { return }
         try Theme.write(raw).write(to: url, atomically: true, encoding: .utf8)

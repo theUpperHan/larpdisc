@@ -1,4 +1,6 @@
-# DJ LARP
+<img src="docs/icon.png" width="96" align="right" alt="">
+
+# LarpDisc
 
 **Two trackpads. Zero turntables. Full commitment to the bit.**
 
@@ -22,7 +24,7 @@
 
 Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
 
-Got two external trackpads? DJ LARP uses those and leaves the built-in one alone.
+Got two external trackpads? LarpDisc uses those and leaves the built-in one alone.
 
 Only have one trackpad? The left half is deck A and the right half is deck B. You are still a DJ.
 
@@ -31,7 +33,7 @@ Only have one trackpad? The left half is deck A and the right half is deck B. Yo
 Needs macOS 14 or later and Xcode's command line tools.
 
 ```bash
-./build.sh && open "build/DJ LARP.app"
+./build.sh && open "build/LarpDisc.app"
 ```
 
 Press **Return** to go live. Deck A starts, your cursor disappears and the trackpads become records. The app teaches you the rest in five steps. **Esc** brings you back to your normal life.
@@ -48,7 +50,7 @@ Press **Return** to go live. Deck A starts, your cursor disappears and the track
 
 ## If you've never done this
 
-Leave **auto sync** on. Whichever record joins second matches the first one's tempo and beat, and snaps back in time after you scratch. Hit **7 8 9 0** for noises. Press **⌘R** to record; the file lands in Music > DJ LARP.
+Leave **auto sync** on. Whichever record joins second matches the first one's tempo and beat, and snaps back in time after you scratch. Hit **7 8 9 0** for noises. Press **⌘R** to record; the file lands in Music > LarpDisc.
 
 ## If you have
 
@@ -79,13 +81,13 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ![Christmas](docs/christmas.png)
 
-In December DJ LARP starts in its Christmas pack: snow, two Jingle Bells remixes and a man yelling about a deer. **叮当铃铛** (jingle bells, as a phone would say it) runs three minutes and drops five times: rage, a wall of sub bass, four to the floor, Jersey club with the words 叮 and 当 singing the tune, then drum and bass. **2**, **3** and **4** jump to the first three. Press **N** and all of it is gone, sounds included.
+In December LarpDisc starts in its Christmas pack: snow, two Jingle Bells remixes and a man yelling about a deer. **叮当铃铛** (jingle bells, as a phone would say it) runs three minutes and drops five times: rage, a wall of sub bass, four to the floor, Jersey club with the words 叮 and 当 singing the tune, then drum and bass. **2**, **3** and **4** jump to the first three. Press **N** and all of it is gone, sounds included.
 
-It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.djlarpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs and the elk are [CC0 or public domain](workshop/CREDITS.md).
+It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.larpdiscpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs and the elk are [CC0 or public domain](workshop/CREDITS.md).
 
 ## Themes
 
-Press **N** for the next theme or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.djlarp` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).
+Press **N** for the next theme or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.larpdisc` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).
 
 ## Your own music
 
@@ -96,8 +98,8 @@ Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my h
 ## Fine print
 
 - Trackpad input uses Apple's private `MultitouchSupport` framework. A macOS update could break it, and it can't go on the App Store.
-- While live, DJ LARP asks macOS to turn off Mission Control and app switching. Some system gestures may still get through; turn them off in System Settings > Trackpad if they do.
+- While live, LarpDisc asks macOS to turn off Mission Control and app switching. Some system gestures may still get through; turn them off in System Settings > Trackpad if they do.
 - Bluetooth headphones add delay. Use speakers or a wire.
 - The regular sounds are synthesised on launch, and the Mac does its own talking.
 
-`DJLarp --selftest` checks the record physics. `DJLarp --demo` scratches with ghost hands.
+`LarpDisc --selftest` checks the record physics. `LarpDisc --demo` scratches with ghost hands.

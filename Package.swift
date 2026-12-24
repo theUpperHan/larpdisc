@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "DJLarp",
+    name: "LarpDisc",
     platforms: [.macOS(.v14)],
-    targets: [.executableTarget(name: "DJLarp", path: "Sources/DJLarp")]
+    targets: [.executableTarget(name: "LarpDisc", path: "Sources/LarpDisc")]
 )

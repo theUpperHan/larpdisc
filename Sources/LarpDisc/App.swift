@@ -7,14 +7,14 @@ struct Main {
     static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--make-christmas"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run() ? 0 : 1) }
-        DJLarpApp.main()
+        LarpDiscApp.main()
     }
 }
 
-struct DJLarpApp: App {
+struct LarpDiscApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     var body: some Scene {
-        Window("DJ LARP", id: "booth") {
+        Window("LarpDisc", id: "booth") {
             Stage(booth: delegate.booth, themes: delegate.themes).frame(minWidth: 1000, minHeight: 680)
         }
         .windowStyle(.hiddenTitleBar)
@@ -49,7 +49,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     let booth = Booth(), themes = ThemeStore()
     private var opened = 0
     func application(_ app: NSApplication, open urls: [URL]) {
-        for u in urls { booth.open(u, deck: opened % 2, themes: themes); if u.pathExtension.lowercased() != "djlarp" { opened += 1 } }
+        for u in urls { booth.open(u, deck: opened % 2, themes: themes); if u.pathExtension.lowercased() != "larpdisc" { opened += 1 } }
     }
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular); NSApp.activate()
@@ -57,7 +57,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         booth.onNextTheme = { [themes] in themes.next() }
         themes.onPack = { [booth] in booth.use(pack: $0, $1) }
         let args = CommandLine.arguments
-        // `open "build/DJ LARP.app" --args a.flac b.flac` starts with those on decks A and B.
+        // `open "build/LarpDisc.app" --args a.flac b.flac` starts with those on decks A and B.
         for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") }).prefix(2).enumerated() {
             booth.open(URL(fileURLWithPath: path), deck: deck, themes: themes)
         }
@@ -84,7 +84,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 return v
             }
             _ = save("Theme", path + ".editor.png")
-            guard let v = save("DJ LARP", path) else { exit(1) }
+            guard let v = save("LarpDisc", path) else { exit(1) }
             print("visible:", v.window?.occlusionState.contains(.visible) ?? false, "scratches:", self.booth.decks[1].view.reversals, "pads:", self.booth.padCount, "theme:", self.themes.theme.name, self.themes.problems, "message:", self.booth.message ?? "none", "decks:", self.booth.decks.map { $0.view.sound?.name ?? "-" })
             guard recording else { return NSApp.terminate(nil) }
             self.booth.toggleRecording()
@@ -95,7 +95,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { booth.setLive(false) }
 }
 
-/// `--make-christmas folder`: builds the sound files for themes/Christmas.djlarpack. Run from the repo. The app itself never does this.
+/// `--make-christmas folder`: builds the sound files for themes/Christmas.larpdiscpack. Run from the repo. The app itself never does this.
 enum Export {
     static func run(to folder: String) -> Never {
         let hype = HypeMan(), out = URL(fileURLWithPath: folder)

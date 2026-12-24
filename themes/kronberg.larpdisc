@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Kronberg",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   // A record player from 1962. Less, but louder.
   "colors": {
     "background": "#e3e2dd", "text": "#1c1c1a", "line": "#b9b7b0",

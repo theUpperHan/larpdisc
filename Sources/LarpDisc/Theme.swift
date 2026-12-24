@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything a .djlarp file can set, in one table. It checks files, fills the editor and is what THEMES.md describes.
+/// Everything a .larpdisc file can set, in one table. It checks files, fills the editor and is what THEMES.md describes.
 enum Kind {
     case color, font, line, flag
     case number(ClosedRange<Double>)
@@ -24,7 +24,7 @@ struct FontSpec {
         return base.weight(w).width(FontSpec.widths.first { $0.0 == width }?.1 ?? .standard)
     }
     func set(_ s: String) -> String {
-        switch letters { case "upper": s.uppercased(); case "lower": s.lowercased(); case "title": s.capitalized.replacingOccurrences(of: "Dj Larp", with: "DJ LARP"); default: s }
+        switch letters { case "upper": s.uppercased(); case "lower": s.lowercased(); case "title": s.capitalized.replacingOccurrences(of: "Larpdisc", with: "LARPDISC"); default: s }
     }
     /// Chinese gets its own font when the theme names one: the first of the list that's installed.
     func text(_ s: String, _ size: CGFloat) -> Text {
@@ -151,8 +151,9 @@ struct Theme {
             throw Problem("Can't read the file: \(detail)")
         }
         guard let d = any as? [String: Any] else { throw Problem("A theme starts with { and ends with }.") }
-        guard let v = (d["djlarp"] as? NSNumber)?.intValue else { throw Problem("Missing \"djlarp\": 1 at the top.") }
-        guard v <= version else { throw Problem("This theme was made for a newer DJ LARP.") }
+        // The app used to be called DJ LARP. Its files still open.
+        guard let v = ((d["larpdisc"] ?? d["djlarp"]) as? NSNumber)?.intValue else { throw Problem("Missing \"larpdisc\": 1 at the top.") }
+        guard v <= version else { throw Problem("This theme was made for a newer LarpDisc.") }
         return d
     }
 
@@ -193,7 +194,7 @@ struct Theme {
         slots.merge(base.slots.filter { !hidden.contains($0.key) }) { mine, _ in mine }
         display = spec("display"); body = spec("body"); wordmark = words["fonts.wordmark.family"] == nil ? display : spec("wordmark")
     }
-    static let fallback: [String: Any]? = try? json(Data(contentsOf: ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp")))
+    static let fallback: [String: Any]? = try? json(Data(contentsOf: ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc")))
 
     private func spec(_ p: String) -> FontSpec {
         FontSpec(family: words["fonts.\(p).family"] ?? "system", chinese: words["fonts.\(p).chinese"] ?? "", weight: words["fonts.\(p).weight"] ?? "bold", width: words["fonts.\(p).width"] ?? "standard",
@@ -261,7 +262,7 @@ struct Theme {
 
         // Typos
         let known = Set(Theme.settings.map(\.path)).union(["keys.labels", "keys.colors"])
-        let groups = Set(known.map { String($0.split(separator: ".")[0]) }), extra: Set = ["djlarp", "name", "author", "base", "layout", "rows", "records", "start"]
+        let groups = Set(known.map { String($0.split(separator: ".")[0]) }), extra: Set = ["larpdisc", "djlarp", "name", "author", "base", "layout", "rows", "records", "start"]
         func walk(_ d: [String: Any], _ prefix: String) {
             for (k, v) in d {
                 let p = prefix + k
@@ -306,7 +307,7 @@ struct Theme {
     }
 
     static func write(_ d: [String: Any]) -> String {
-        let order = ["djlarp", "name", "author", "base", "colors", "fonts", "stage", "wordmark", "record", "title", "bpm", "keys", "meters", "fader", "closeup", "rows", "layout", "records", "start"]
+        let order = ["larpdisc", "name", "author", "base", "colors", "fonts", "stage", "wordmark", "record", "title", "bpm", "keys", "meters", "fader", "closeup", "rows", "layout", "records", "start"]
         func quote(_ s: String) -> String { Theme.quote(s) }
         func inline(_ v: Any) -> String { Theme.inline(v) }
         func block(_ v: Any, _ pad: String) -> String {

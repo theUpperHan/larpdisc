@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Bottle",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   "base": "Takeover",
   // Two in the morning, still outside.
   "colors": {
