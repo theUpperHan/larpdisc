@@ -29,6 +29,8 @@ final class Booth: ObservableObject {
     private var timer: Timer?
     private var demoTimer: Timer?
     private var syncTimer: Timer?
+    private var traceTimer: Timer?
+    let traces = [Trace(), Trace()]
 
     // Touch state: written on the multitouch thread, read by the UI.
     private let touchLock = NSLock()
@@ -72,6 +74,12 @@ final class Booth: ObservableObject {
         let sync = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.keepInSync(); self?.keepTime(); self?.teach() }
         RunLoop.main.add(sync, forMode: .common)
         syncTimer = sync
+        let trace = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            for i in 0...1 { self.traces[i].sample(self.decks[i].view, at: ProcessInfo.processInfo.systemUptime) }
+        }
+        RunLoop.main.add(trace, forMode: .common)
+        traceTimer = trace
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
@@ -161,7 +169,8 @@ final class Booth: ObservableObject {
                 case .tap(let n): DispatchQueue.main.async { n == 1 ? self.tapped(deck) : self.decks[deck].goToCue() }
                 }
             }
-            shown[deck] = mine
+            // Half a trackpad fills a whole one on screen.
+            shown[deck] = single ? mine.map { Finger(id: $0.id, x: min(1, max(0, $0.x * 2 - Float(half))), y: $0.y) } : mine
         }
         if single {
             let ids = Set(fingers.map { "f\($0.id)" })
@@ -409,16 +418,21 @@ final class Booth: ObservableObject {
     func silence() { engine.mainMixerNode.outputVolume = 0 }
 
     /// Ghost hands, for checking the app without touching anything.
-    func demo() {
+    func demo(both: Bool = false, chop: Bool = false) {
         togglePlay(0)
-        var t = 0.0, x = 0.0
+        var t = 0.0, x = 0.0, x0 = 0.0
         decks[1].hold(true)
+        if both { decks[0].hold(true); if chop { decks[0].setCut(.chop) } }
         demoTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [weak self] _ in
             guard let self else { return }
             t += 0.01
             let next = 0.17 * (1 - cos(2 * .pi * 2.6 * t))
             self.decks[1].move(seconds: next - x); x = next
             self.touchLock.withLock { self.shown[1] = [Finger(id: 1, x: 0.4 + Float(x), y: 0.62), Finger(id: 2, x: 0.52 + Float(x), y: 0.68)] }
+            guard both else { return }
+            let other = 0.13 * (1 - cos(2 * .pi * 1.3 * t)) + 0.05 * sin(2 * .pi * 3.9 * t)
+            self.decks[0].move(seconds: other - x0); x0 = other
+            self.touchLock.withLock { self.shown[0] = [Finger(id: 1, x: 0.38, y: 0.42 + Float(x0)), Finger(id: 2, x: 0.5, y: 0.48 + Float(x0))] }
         }
     }
 }

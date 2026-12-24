@@ -77,24 +77,24 @@ struct KeyGroup: View {
                 }
             }
         } else {
-            let h = (size.height - gap * (count - 1)) / count, lean = h * tan, total = size.height * tan
+            let tall = lines.map { CGFloat($0.map(\.height).max() ?? 1) }, unit = (size.height - gap * (count - 1)) / max(0.1, tall.reduce(0, +)), total = size.height * tan
             VStack(spacing: gap) {
                 ForEach(lines.indices, id: \.self) { l in
-                    let line = lines[l], room = size.width - total - gap * CGFloat(line.count - 1), weight = line.reduce(0) { $0 + $1.width }
+                    let line = lines[l], h = unit * tall[l], lean = h * tan, above = unit * tall[..<l].reduce(0, +) + gap * CGFloat(l), room = size.width - total - gap * CGFloat(line.count - 1), weight = line.reduce(0) { $0 + $1.width }
                     HStack(spacing: gap - lean) {
-                        ForEach(line.indices, id: \.self) { k in key(line[k].name, CGSize(width: room * line[k].width / weight + lean, height: h), lean) }
+                        ForEach(line.indices, id: \.self) { k in key(line[k].name, CGSize(width: room * line[k].width / weight + lean, height: h), lean, tall[l], bare: theme.f("keys.quiet") && l == lines.count - 1) }
                     }
                     .frame(width: size.width, alignment: .leading)
-                    .offset(x: total - lean - CGFloat(l) * (h + gap) * tan)
+                    .offset(x: total - lean - above * tan)
                 }
             }
         }
     }
 
-    @ViewBuilder private func key(_ name: String, _ size: CGSize, _ lean: CGFloat) -> some View {
+    @ViewBuilder private func key(_ name: String, _ size: CGSize, _ lean: CGFloat, _ tall: CGFloat = 1, bare: Bool = false) -> some View {
         let deck = group == "keysB" ? 1 : 0, info = booth.key(name, deck: deck, themes: themes)
         let face = KeyCap(theme: theme, name: name, info: info, tint: group == "keysMix" ? theme.color("accent") : theme.lit(deck),
-                          onTint: group == "keysMix" ? theme.color("background") : theme.onLit(deck), size: size, lean: lean, scale: scale)
+                          onTint: group == "keysMix" ? theme.color("background") : theme.onLit(deck), size: size, lean: lean, scale: scale * tall, bare: bare)
         if let hold = info.hold {
             face.gesture(DragGesture(minimumDistance: 0).onChanged { _ in if !info.on { hold(true) } }.onEnded { _ in hold(false) })
                 .accessibilityAddTraits(.isButton)
@@ -107,19 +107,20 @@ struct KeyGroup: View {
 
 struct KeyCap: View {
     let theme: Theme, name: String, info: KeyInfo, tint: Color, onTint: Color, size: CGSize, lean: CGFloat, scale: CGFloat
+    var bare = false
     var body: some View {
         let style = theme.w("keys.style"), own = theme.keyColors[name], title = theme.labels[name] ?? info.title
         let shape = Slab(lean: lean, radius: theme.n("keys.radius") * scale), lit = own ?? tint
         let plain = style == "text", outline = style == "outline"
-        let ink = info.on ? (plain ? lit : onTint) : (own ?? theme.color("keyText"))
-        let big = min(size.height * (plain ? 0.86 : 0.36), (size.width - lean) * 0.26, 30 * scale) * theme.n("keys.scale")
+        let ink = info.on ? (plain ? lit : onTint) : (own ?? theme.color(bare ? "text" : "keyText"))
+        let big = min(size.height * (plain ? 0.86 : bare ? 0.6 : 0.36), (size.width - lean) * 0.26, 30 * scale) * theme.n("keys.scale")
         let label = theme.body.text(title, max(10, big)), hints = theme.f("keys.hints") && !info.hint.isEmpty
         let hint = theme.body.text(info.hint, max(9.5, min(13 * scale, big * 0.62)))
         ZStack {
             if !plain {
-                if info.on { shape.fill(lit) } else if !outline { shape.fill(theme.color("key")) }
+                if info.on { shape.fill(lit) } else if !outline, !bare { shape.fill(theme.color("key")) }
                 if outline { shape.stroke(info.on ? lit : theme.color("line"), lineWidth: 1.5) }
-                if style == "cell" { Rectangle().stroke(theme.color("line"), lineWidth: 0.5) }
+                if style == "cell", !bare { Rectangle().stroke(theme.color("line"), lineWidth: 0.5) }
             }
             if plain {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -128,7 +129,7 @@ struct KeyCap: View {
                     Spacer(minLength: 0)
                 }
             } else if theme.w("keys.align") == "center" {
-                HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint } }.padding(.horizontal, lean * 0.62 + 2)
+                HStack(alignment: .firstTextBaseline, spacing: 5) { label; if hints { hint } }.padding(.horizontal, lean * 0.62 + 2 + min(9 * scale, theme.n("keys.radius") * scale / 2))
             } else {
                 HStack(alignment: .top, spacing: 2) { label; Spacer(minLength: 0); if hints { hint } }
                     .padding(.horizontal, 9 * scale).padding(.top, 8 * scale).frame(maxHeight: .infinity, alignment: .top)

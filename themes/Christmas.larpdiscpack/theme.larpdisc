@@ -2,23 +2,18 @@
   "larpdisc": 1,
   "name": "Christmas",
   "author": "LarpDisc",
-  "base": "Takeover",
+  "base": "hands",
   // The look and the sounds travel together in this folder.
   "colors": {
-    "background": "#0a2119", "text": "#fff3df", "line": "#1e4435",
-    "a": "#c4121f", "b": "#0f5a3f", "onA": "#ffd98a", "onB": "#ffd98a", "litA": "#ee3a3f", "litB": "#3fae7f",
-    "record": "#fff3df", "needle": "#e9a520",
-    "key": "#0a2119", "keyText": "#fff3df", "accent": "#f0b429"
+    "background": "#c8102e", "text": "#ffffff", "line": "#ffffff",
+    "a": "#c8102e", "b": "#c8102e", "onA": "#ffffff", "onB": "#ffffff", "litA": "#ffffff", "litB": "#ffffff",
+    "record": "#0a5c36", "needle": "#ffffff",
+    "key": "#0a5c36", "keyText": "#ffffff", "accent": "#ffffff"
   },
   "fonts": {
     // Script for the two titles. The name in the corner stays plain, and so do the controls.
-    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "letters": "title", "spacing": 0 },
-    "wordmark": { "family": "system", "weight": "black", "width": "compressed", "spacing": -0.02 }
+    "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "width": "standard", "letters": "title", "spacing": 0 }
   },
-  "stage": { "beats": false, "snow": 1, "grain": 0.12 },
-  "record": { "style": "disc", "ink": "record" },
-  "title": { "size": 196, "x": 0.045, "y": 0.03, "color": "on", "knockout": true, "snow": 9, "flourish": true },
-  "bpm": { "size": 54 },
 
   // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
   "records": [

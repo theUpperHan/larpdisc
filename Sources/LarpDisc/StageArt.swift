@@ -148,12 +148,10 @@ struct StageArt: View {
         c.fill(small, with: ink); c.fill(big, with: ink)
     }
 
-    private func title(_ c: GraphicsContext, _ i: Int, _ box: CGRect, disc: Path?) {
-        guard let s = decks[i].sound else { return }
-        // Fit the name on the lines allowed, then shrink until it's inside.
-        var words = s.name.split(whereSeparator: { " _-".contains($0) }).map(String.init)
-        if words.isEmpty { words = [s.name] }
-        let most = max(1, Int(theme.n("title.lines").rounded()))
+    static func lines(_ name: String, _ most: Int) -> [String] {
+        var words = name.split(whereSeparator: { " _-".contains($0) }).map(String.init)
+        if words.isEmpty { words = [name] }
+        let most = max(1, most)
         // Chinese has no spaces to break at: four characters or more fill two lines.
         if words.count == 1, most > 1, words[0].count >= 4, words[0].unicodeScalars.allSatisfy({ (0x4E00...0x9FFF).contains($0.value) }) {
             let w = words[0], half = w.index(w.startIndex, offsetBy: (w.count + 1) / 2)
@@ -163,6 +161,13 @@ struct StageArt: View {
             let k = (0..<words.count - 1).min { words[$0].count + words[$0 + 1].count < words[$1].count + words[$1 + 1].count }!
             words.replaceSubrange(k...k + 1, with: [words[k] + " " + words[k + 1]])
         }
+        return words
+    }
+
+    private func title(_ c: GraphicsContext, _ i: Int, _ box: CGRect, disc: Path?) {
+        guard let s = decks[i].sound else { return }
+        // Fit the name on the lines allowed, then shrink until it's inside.
+        let words = StageArt.lines(s.name, Int(theme.n("title.lines").rounded()))
         let size = theme.n("title.size") * scale, tilted = abs(theme.n("title.angle")) > 20
         let probe = words.map { c.resolve(theme.display.text($0, size)).measure(in: CGSize(width: 9_000, height: 9_000)).width }.max() ?? 1
         let fit = min(1, (tilted ? box.height * 1.12 : box.width * 0.94) / max(1, probe)), final = size * fit, line = final * 0.84

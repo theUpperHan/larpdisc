@@ -419,12 +419,12 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             try? FileManager.default.removeItem(at: away)
             var p: [String] = []; let t = (try? ThemeStore.complete(pack.appendingPathComponent("theme.larpdisc"))).map { Theme($0, problems: &p) }
             let plain = ThemeStore.builtInThemes().allSatisfy { $0.body.family == "system" && $0.body.chinese.isEmpty && $0.body.width == "standard" }
-            check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 12)
+            check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 13)
             check("the Christmas theme is clean", t != nil && p.isEmpty, p.joined(separator: " "))
         }
 
         // Themes
-        for name in ["takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
+        for name in ["hands", "takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".larpdisc"))).map { Theme($0, problems: &p) }
             check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1
@@ -445,6 +445,22 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
         for (what, bad) in [("not JSON", "hello"), ("a list", "[1]"), ("no version", "{}"), ("newer version", "{\"larpdisc\": 99}"), ("empty", "")] { check("refuses \(what)", theme(bad).0 == nil, theme(bad).1.first ?? "") }
         check("file names are safe", ThemeStore.fileName("../../etc/pass:wd") == "etcpasswd.larpdisc" && ThemeStore.fileName("///") == "Theme.larpdisc")
         check("a part can be hidden", theme("{\"larpdisc\":1,\"layout\":{\"rank\":null}}").0?.slots["rank"] == nil)
+        do {    // the picture of your hand
+            let trace = Trace(); var v = Deck.View(), clock = 100.0
+            func hand(_ seconds: Double, _ speed: Double) { for _ in 0..<Int(seconds * 120) { clock += 1.0 / 120; v.position += speed / 120; trace.sample(v, at: clock) } }
+            hand(0.5, 1); check("no line without a hand", trace.dots.isEmpty && trace.calm == 1)
+            v.held = true; hand(0.2, 1); let up = trace.y
+            check("pushing goes up and clears the name", up > 0.12 && trace.calm == 0, "y \(up)")
+            hand(0.3, -1); check("pulling back goes down", trace.y < 0, "y \(trace.y)")
+            let before = trace.y; v.position += 40; hand(0.05, 0); check("a jump in the song isn't a hand", abs(trace.y - before) < 0.05)
+            v.held = false; hand(1.6, 1); check("letting go brings the name back", trace.calm == 1)
+            hand(4, 1); check("the line is forgotten", trace.dots.isEmpty)
+            let d = Deck(); d.load(tone); d.setPlaying(true); d.setMuted(true)
+            for _ in 0..<40 { master.render([d], 128, &l, &r) }
+            check("a muted deck leaves a gap in the line", d.view.shut); d.setMuted(false)
+            for _ in 0..<40 { master.render([d], 128, &l, &r) }; check("and an open one doesn't", !d.view.shut)
+            check("only the two modes are on offer", Set(ThemeStore.modes) == ["hands", "Christmas"] && ThemeStore.modes.allSatisfy { m in ["\(m).larpdisc", "\(m).larpdiscpack"].contains { FileManager.default.fileExists(atPath: ThemeStore.builtInFolder.appendingPathComponent($0).path) } })
+        }
         check("output is finite", finite)
         return ok
     }

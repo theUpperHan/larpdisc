@@ -48,7 +48,7 @@ final class ThemeStore: ObservableObject {
         var ignored: [String] = []
         theme = Theme((try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc"))) ?? [:], problems: &ignored)
         scan()
-        show(UserDefaults.standard.string(forKey: "theme") ?? (Calendar.current.component(.month, from: Date()) == 12 ? "Christmas" : "takeover"))
+        show(UserDefaults.standard.string(forKey: "theme") ?? (Calendar.current.component(.month, from: Date()) == 12 ? "Christmas" : "hands"))
         // Saving in a text editor shows up here within a second.
         watcher = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.check() }
     }
@@ -98,14 +98,16 @@ final class ThemeStore: ObservableObject {
 
     static func builtInThemes() -> [Theme] { files(builtInFolder).compactMap { u in var p: [String] = []; return (try? complete(u)).map { Theme($0, problems: &p) } } }
 
+    static let modes = ["hands", "Christmas"]
     func scan() {
-        let order = ["Christmas", "takeover", "tomato", "oxblood", "bottle", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket"]
+        let order = ThemeStore.modes
+        // Two modes for now. The other built-in looks stay in the folder, to build on, until they come back as packs.
         entries = [(ThemeStore.builtInFolder, true), (ThemeStore.folder, false)].flatMap { dir, builtIn in
             ThemeStore.files(dir).map { url in
                 let stem = ThemeStore.stem(url)
                 let name = (try? Theme.json(Data(contentsOf: url)))?["name"] as? String ?? stem
                 return Entry(id: builtIn ? stem : "user/" + stem, name: name, url: url, builtIn: builtIn)
-            }.sorted { (order.firstIndex(of: $0.id) ?? 99) < (order.firstIndex(of: $1.id) ?? 99) }
+            }.filter { !builtIn || ThemeStore.modes.contains($0.id) }.sorted { (order.firstIndex(of: $0.id) ?? 99) < (order.firstIndex(of: $1.id) ?? 99) }
         }
     }
     var entry: Entry? { entries.first { $0.id == current } }
