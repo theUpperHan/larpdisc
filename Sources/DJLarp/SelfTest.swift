@@ -277,6 +277,12 @@ enum SelfTest {
                 let gap = loudness(d - 0.5, 0.45), slam = loudness(d, 1)
                 check("drop at bar \(bar) hits", jump > 10 && slam - gap > 25, String(format: "%.1f dB over the build, %.0f dB out of silence", jump, slam - gap))
             }
+            func deep(_ bar: Int) -> Double {      // what only a subwoofer plays
+                var a: Float = 0, b: Float = 0, sum = 0.0; let from = bar * 72_000, n = 8 * 72_000
+                for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
+                return 10 * log10(sum / Double(n) + 1e-9)
+            }
+            check("the second drop is the deep one", deep(32) > deep(8) + 3 && deep(32) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
             check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
