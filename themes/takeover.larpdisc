@@ -2,12 +2,12 @@
   "larpdisc": 1,
   "name": "Takeover",
   "author": "LarpDisc",
-  // Two inks a side and one spark. The louder deck takes over the screen.
+  // The icon, turned into a screen: orange, a cold white and a black arm. The louder deck takes over.
   "colors": {
-    "background": "#0b0b3b", "text": "#d9d2ff", "line": "#2a2a78",
-    "a": "#1f1fff", "b": "#cdc4ff", "onA": "#cdc4ff", "onB": "#1f1fff", "litA": "#6a6aff",
-    "record": "#cdc4ff", "needle": "#ff5a36",
-    "key": "#0b0b3b", "keyText": "#d9d2ff", "accent": "#ff5a36"
+    "background": "#0f100f", "text": "#e8f2ea", "line": "#30322f",
+    "a": "#ff4300", "b": "#e8f2ea", "onA": "#e8f2ea", "onB": "#ff4300", "litA": "#ff4b0a", "litB": "#eaf4ec",
+    "record": "#e8f2ea", "needle": "#0f100f",
+    "key": "#0f100f", "keyText": "#e8f2ea", "accent": "#e8f2ea"
   },
   "fonts": {
     "display": { "family": "system", "chinese": "", "weight": "black", "width": "compressed", "letters": "title", "spacing": -0.02 },
