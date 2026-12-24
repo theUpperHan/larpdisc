@@ -7,6 +7,8 @@ final class Booth: ObservableObject {
     @Published var live = false
     @Published var swapped = false
     @Published var fader = 0.5 { didSet { applyFader() } }
+    /// Which deck follows the other's beat. On by default, so mixes just line up.
+    @Published var follower: Int? = 1
     @Published var padCount = 0
     @Published var crate: [Sound] = Sounds.builtIns()
     @Published var message: String?
@@ -16,10 +18,11 @@ final class Booth: ObservableObject {
     private let hype = HypeMan()
     private var timer: Timer?
     private var demoTimer: Timer?
+    private var syncTimer: Timer?
 
     // Touch state: written on the multitouch thread, read by the UI.
     private let touchLock = NSLock()
-    private var last: [String: [Int32: Finger]] = [:]
+    private var hands = [Hand(), Hand()]
     private var side: [String: Int] = [:]
     private var shown: [[Finger]] = [[], []]
     private var listening = false, swappedForTouch = false
@@ -54,6 +57,9 @@ final class Booth: ObservableObject {
         Trackpads.shared.onFrame = { [weak self] in self?.touched($0, $1) }
         refreshPads()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshPads() }
+        let sync = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.keepInSync() }
+        RunLoop.main.add(sync, forMode: .common)
+        syncTimer = sync
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
@@ -94,29 +100,24 @@ final class Booth: ObservableObject {
         let padIndex = pads.firstIndex { $0 === pad } ?? 0
         guard padIndex < 2 else { return }
         let single = pads.count == 1
-        for deck in 0...1 {
-            if !single && padIndex != deck { continue }
-            let key = "\(padIndex)-\(deck)"
+        let now = ProcessInfo.processInfo.systemUptime
+        for half in 0...1 {
+            if !single && padIndex != half { continue }
             // One trackpad: left half is deck A, right half deck B, decided where a finger lands.
             let mine = single ? fingers.filter { f in
                 let k = "f\(f.id)"
                 if side[k] == nil { side[k] = f.x < 0.5 ? 0 : 1 }
-                return side[k] == deck
+                return side[k] == half
             } : fingers
-            let before = last[key] ?? [:]
-            var sum = 0.0, matched = 0
-            for f in mine {
-                guard let o = before[f.id] else { continue }
-                // Right and away from you both push the record forward.
-                sum += Double((f.x - o.x) * pad.width + (f.y - o.y) * pad.height); matched += 1
+            let deck = swappedForTouch ? 1 - half : half
+            for move in hands[half].update(mine, width: pad.width, height: pad.height, at: now) {
+                switch move {
+                case .hold(let on): decks[deck].hold(on)
+                case .drag(let mm): decks[deck].move(seconds: mm / millimetresPerSecond)
+                case .tap(let n): DispatchQueue.main.async { n == 1 ? self.togglePlay(deck) : self.decks[deck].goToCue() }
+                }
             }
-            let out = swappedForTouch ? 1 - deck : deck
-            if !mine.isEmpty {
-                if before.isEmpty { decks[out].hold(true) }
-                if matched > 0 { decks[out].move(seconds: sum / Double(matched) / millimetresPerSecond) }
-            } else if !before.isEmpty { decks[out].hold(false) }
-            last[key] = Dictionary(mine.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
-            shown[out] = mine
+            shown[deck] = mine
         }
         if single {
             let ids = Set(fingers.map { "f\($0.id)" })
@@ -127,7 +128,7 @@ final class Booth: ObservableObject {
     func fingers(_ deck: Int) -> [Finger] { touchLock.withLock { shown[deck] } }
 
     private func clearTouches() {
-        touchLock.withLock { last = [:]; side = [:]; shown = [[], []]; swappedForTouch = swapped }
+        touchLock.withLock { hands = [Hand(), Hand()]; side = [:]; shown = [[], []]; swappedForTouch = swapped }
         decks.forEach { $0.hold(false) }
     }
 
@@ -142,12 +143,39 @@ final class Booth: ObservableObject {
                 CGWarpMouseCursorPosition(CGPoint(x: w.frame.midX, y: screen.frame.maxY - w.frame.midY))
             }
             CGAssociateMouseAndMouseCursorPosition(0); NSCursor.hide()
+            // Asks macOS to keep Mission Control and app switching out of the set.
+            NSApp.presentationOptions = [.hideDock, .hideMenuBar, .disableProcessSwitching]
+            if !decks.contains(where: { $0.view.playing }) { togglePlay(0) }
         } else {
             CGAssociateMouseAndMouseCursorPosition(1); NSCursor.unhide()
+            NSApp.presentationOptions = []
         }
     }
 
     // MARK: Controls
+
+    func togglePlay(_ deck: Int) {
+        let on = !decks[deck].view.playing
+        decks[deck].setPlaying(on)
+        if on { keepInSync(jump: follower == deck) }
+    }
+
+    func toggleSync(_ deck: Int) {
+        follower = follower == deck ? nil : deck
+        decks.forEach { $0.setNudge(0) }
+        keepInSync(jump: true)
+    }
+
+    /// Setting a tempo by hand takes that deck out of sync.
+    func setTempo(_ deck: Int, _ value: Double) {
+        if follower == deck, decks.allSatisfy({ $0.view.sound?.beat != nil }) { follower = nil; decks[deck].setNudge(0) }
+        decks[deck].setTempo(min(1.3, max(0.7, value)))
+    }
+
+    private func keepInSync(jump: Bool = false) {
+        guard let f = follower else { return }
+        Sync.tick(leader: decks[1 - f], follower: decks[f], jump: jump)
+    }
 
     private func applyFader() {
         decks[0].setLevel(Float(min(1, (1 - fader) * 2)))
@@ -177,19 +205,30 @@ final class Booth: ObservableObject {
         if e.modifierFlags.contains(.command) { return false }
         let down = e.type == .keyDown
         switch e.keyCode {
-        case 6: decks[0].setMuted(down); return true      // Z
-        case 44: decks[1].setMuted(down); return true     // /
-        case 123: if down { fader = max(0, fader - 0.1) }; return true
-        case 124: if down { fader = min(1, fader + 0.1) }; return true
+        case 6: decks[0].setMuted(down); return true                       // Z
+        case 44: decks[1].setMuted(down); return true                      // /
+        case 123: if down { fader = max(0, fader - 0.05) }; return true    // left
+        case 124: if down { fader = min(1, fader + 0.05) }; return true    // right
+        case 125: if down { fader = 0.5 }; return true                     // down
+        case 15, 3, 32, 38:                                                // R F, U J
+            let deck = e.keyCode == 15 || e.keyCode == 3 ? 0 : 1
+            let step = e.keyCode == 15 || e.keyCode == 32 ? 0.005 : -0.005
+            if down { setTempo(deck, decks[deck].view.tempo + step) }
+            return true
         default: break
         }
-        guard down, !e.isARepeat else { return [12, 35, 1, 36, 53].contains(e.keyCode) }
+        guard down, !e.isARepeat else { return [36, 53, 49, 12, 35, 13, 31, 14, 34, 1].contains(e.keyCode) }
+        let shift = e.modifierFlags.contains(.shift)
         switch e.keyCode {
-        case 36: setLive(!live)                           // return
-        case 53: if !live { return false }; setLive(false) // esc
-        case 12: decks[0].toggleMotor()                   // Q
-        case 35: decks[1].toggleMotor()                   // P
-        case 1: swapped.toggle(); clearTouches()          // S
+        case 36: setLive(!live)                                            // return
+        case 53: if !live { return false }; setLive(false)                 // esc
+        case 12: togglePlay(0)                                             // Q
+        case 35: togglePlay(1)                                             // P
+        case 13: shift ? decks[0].setCue() : decks[0].goToCue()            // W
+        case 31: shift ? decks[1].setCue() : decks[1].goToCue()            // O
+        case 14: toggleSync(0)                                             // E
+        case 34: toggleSync(1)                                             // I
+        case 1: swapped.toggle(); clearTouches()                           // S
         default:
             guard let c = e.charactersIgnoringModifiers, let n = Int(c) else { return false }
             let i = n == 0 ? 9 : n - 1                    // 1-5 deck A, 6-0 deck B
@@ -202,7 +241,7 @@ final class Booth: ObservableObject {
 
     /// Ghost hands, for checking the app without touching anything.
     func demo() {
-        decks[0].toggleMotor()
+        togglePlay(0)
         var t = 0.0, x = 0.0
         decks[1].hold(true)
         demoTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [weak self] _ in

@@ -18,16 +18,27 @@ Needs macOS 14 or later and Xcode's command line tools.
 ./build.sh && open "build/DJ LARP.app"
 ```
 
-Press **Return** to go live. Your cursor disappears and the trackpads become records. **Esc** brings you back to your normal life.
+Press **Return** to go live. Deck A starts playing, your cursor disappears and the trackpads become records. **Esc** brings you back to your normal life.
 
-| Key | Does |
+| On a trackpad | Does |
 |---|---|
-| Fingers | Right or away from you is forward. Left or toward you is backward. Hold still to stop the record. |
-| Q / P | Motor on deck A / B |
-| Z / `/` (hold) | Cut deck A / B |
-| ← → | Crossfader |
-| 1–5 / 6–0 | Change the record on deck A / B |
-| S | Swap which trackpad is which deck |
+| Tap with one finger | Play or pause that deck |
+| Two fingers | Scratch. Right or away from you is forward. Hold still to stop the record. |
+| Tap with three fingers | Cue: back to the start point, stopped |
+| Four fingers | Nothing. Calm down. |
+
+| Key | Deck A | Deck B |
+|---|---|---|
+| Play / pause | Q | P |
+| Cue (with Shift: set the cue point here) | W | O |
+| Sync | E | I |
+| Tempo up / down | R / F | U / J |
+| Cut the sound (hold) | Z | `/` |
+| Pick a record | 1–5 | 6–0 |
+
+**← →** move the crossfader, **↓** centres it. **S** swaps which trackpad is which deck.
+
+**Sync** finds each track's BPM and locks the beats together, and pulls them back after you scratch. Deck B follows deck A by default. Short sounds and tracks without a steady beat show NO BEAT and can't sync.
 
 Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the record's name to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
 
@@ -36,7 +47,7 @@ Scratch enough and you rise from *HAS A SPOTIFY PLAYLIST* to *HEADLINER (IN MY H
 ## Fine print
 
 - Trackpad input uses Apple's private `MultitouchSupport` framework. A macOS update could break it, and it can't go on the App Store.
-- Three- and four-finger system gestures still work while you are live. Scratch with one or two fingers.
+- While live, DJ LARP asks macOS to turn off Mission Control and app switching. Some system gestures may still get through; turn them off in System Settings > Trackpad if they do.
 - Bluetooth headphones add delay. Use speakers or a wire.
 - All built-in sounds are synthesised on launch. The Mac says "I am a real DJ" itself.
 

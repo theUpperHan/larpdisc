@@ -7,7 +7,10 @@ final class Sound {
     let name: String
     let left: [Float], right: [Float]
     let peaks: [Float]
-    init(name: String, left: [Float], right: [Float]? = nil) {
+    let beat: Beat?
+    var seconds: Double { Double(left.count) / sampleRate }
+    init(name: String, left: [Float], right: [Float]? = nil, beat: Beat? = nil) {
+        self.beat = beat ?? BeatFinder.find(left)
         self.name = name; self.left = left; self.right = right ?? left
         let bins = 240, n = left.count
         peaks = (0..<bins).map { b in
@@ -21,17 +24,18 @@ final class Sound {
 
 /// One record. A hand on it drags the position; letting go hands it back to the motor.
 final class Deck {
-    struct View { var position = 0.0, speed = 0.0, held = false, motor = false, reversals = 0; var sound: Sound? }
+    struct View { var position = 0.0, speed = 0.0, held = false, playing = false, tempo = 1.0, cue = 0.0, reversals = 0; var sound: Sound? }
 
     private var lock = os_unfair_lock_s()
     // Shared, guarded by the lock.
     private var held = false, motor = false, muted = false, level: Float = 1
-    private var pendingMove = 0.0, rewind = false
+    private var pendingMove = 0.0, pendingJump: Double?
+    private var tempo = 1.0, nudge = 0.0, cue = 0.0
     private var sound: Sound?
     private var retired: [Sound] = []      // so the audio thread never frees a buffer
     private var published = View()
     // Audio thread only.
-    private var aHeld = false, aMotor = false, aSound: Sound?
+    private var aHeld = false, aMotor = false, aSpeed = 1.0, aSound: Sound?
     private var position = 0.0, velocity = 0.0, target = 0.0
     private var gain: Float = 0, gainTarget: Float = 1
     private var direction = 0, reversals = 0
@@ -41,20 +45,27 @@ final class Deck {
         return body()
     }
 
-    func load(_ s: Sound) { locked { if let old = sound { retired.append(old) }; sound = s; rewind = true } }
+    func load(_ s: Sound) { locked { if let old = sound { retired.append(old) }; sound = s; cue = 0; tempo = 1; nudge = 0; seek(0) } }
+    private func seek(_ seconds: Double) { pendingJump = seconds * sampleRate; pendingMove = 0; published.position = seconds }
     func hold(_ on: Bool) { locked { held = on } }
     func move(seconds: Double) { locked { pendingMove += seconds * sampleRate } }
-    func toggleMotor() { locked { motor.toggle() } }
+    func setPlaying(_ on: Bool) { locked { motor = on } }
+    func setTempo(_ v: Double) { locked { tempo = v } }
+    func setNudge(_ v: Double) { locked { nudge = v } }
+    func jump(to seconds: Double) { locked { seek(seconds) } }
+    func setCue() { locked { cue = published.position } }
+    /// Back to the cue point, stopped, ready to drop again.
+    func goToCue() { locked { motor = false; seek(cue) } }
     func setMuted(_ on: Bool) { locked { muted = on } }
     func setLevel(_ v: Float) { locked { level = v } }
-    var view: View { locked { var v = published; v.held = held; v.motor = motor; v.sound = sound; return v } }
+    var view: View { locked { var v = published; v.held = held; v.playing = motor; v.tempo = tempo; v.cue = cue; v.sound = sound; return v } }
 
     /// Adds this deck into the output buffers.
     func render(_ frames: Int, _ outL: UnsafeMutablePointer<Float>, _ outR: UnsafeMutablePointer<Float>) {
         if os_unfair_lock_trylock(&lock) {
-            if rewind { position = 0; velocity = 0; target = 0; rewind = false }
+            if let to = pendingJump { position = to; target = to; velocity = motor ? velocity : 0; gain = 0; pendingJump = nil }
             if held && !aHeld { target = position }
-            aHeld = held; aMotor = motor; aSound = sound
+            aHeld = held; aMotor = motor; aSpeed = tempo * (1 + nudge); aSound = sound
             target += pendingMove; pendingMove = 0
             gainTarget = muted ? 0 : level
             published.position = position / sampleRate
@@ -65,7 +76,7 @@ final class Deck {
         guard let s = aSound, s.left.count > 4 else { return }
         let n = s.left.count, dt = 1 / sampleRate
         let stiffness = 180.0
-        let motorSpeed = aMotor ? sampleRate : 0
+        let motorSpeed = aMotor ? sampleRate * aSpeed : 0
         let settle = 1 - exp(-dt / (aMotor ? 0.09 : 0.22))
         s.left.withUnsafeBufferPointer { l in
             s.right.withUnsafeBufferPointer { r in

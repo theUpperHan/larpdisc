@@ -24,7 +24,7 @@ struct Stage: View {
             // Read outside GeometryReader: SwiftUI skips its closure when the captures look unchanged.
             let decks = booth.decks.map(\.view)
             GeometryReader { g in
-                let size = min(g.size.width * 0.43, g.size.height * 0.62)
+                let size = min(g.size.width * 0.43, g.size.height * 0.5)
                 VStack(spacing: 0) {
                     header(decks[0].reversals + decks[1].reversals)
                     Spacer(minLength: 8)
@@ -63,21 +63,16 @@ struct Stage: View {
 
     private var footer: some View {
         VStack(spacing: 12) {
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(ink).frame(height: 6)
-                    RoundedRectangle(cornerRadius: 4).fill(ink)
-                        .overlay(Rectangle().fill(paper).frame(width: 3, height: 20))
-                        .frame(width: 44, height: 30)
-                        .offset(x: booth.fader * (g.size.width - 44))
+            HStack(spacing: 14) {
+                Text("A  \(Int((min(1, (1 - booth.fader) * 2) * 100).rounded()))%").foregroundStyle(red).lineLimit(1).fixedSize().frame(width: 110, alignment: .trailing)
+                VStack(spacing: 2) {
+                    Slide(value: booth.fader, color: ink) { booth.fader = $0 } reset: { booth.fader = 0.5 }
+                        .frame(width: 340, height: 30)
+                    Text("CROSSFADER  ← →   ↓ CENTRE").font(small(12)).foregroundStyle(ink.opacity(0.65))
                 }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged {
-                    booth.fader = min(1, max(0, ($0.location.x - 22) / (g.size.width - 44)))
-                })
+                Text("B  \(Int((min(1, booth.fader * 2) * 100).rounded()))%").foregroundStyle(blue).lineLimit(1).fixedSize().frame(width: 110, alignment: .leading)
             }
-            .frame(width: 320, height: 32)
+            .font(poster(26)).monospacedDigit()
             HStack {
                 Button { booth.setLive(true) } label: {
                     Text(booth.live ? "LIVE. ESC TO STOP" : "PRESS RETURN TO GO LIVE")
@@ -87,7 +82,7 @@ struct Stage: View {
                 .buttonStyle(.plain)
                 Text(booth.message ?? padText).font(small(14))
                 Spacer()
-                Text("Q / P motor    Z / ? cut    ← → fader    1–5, 6–0 records    S swap").font(small(14))
+                Text("1 finger tap: play    2 fingers: scratch    3 finger tap: cue    |    Z, / cut    1–0 records    S swap").font(small(14))
             }
         }
     }
@@ -111,7 +106,7 @@ struct DeckView: View {
     @State private var dropping = false
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             record.frame(width: size, height: size)
                 .scaleEffect(dropping ? 1.04 : 1)
                 .onDrop(of: [.fileURL], isTargeted: $dropping) { items in
@@ -121,7 +116,7 @@ struct DeckView: View {
                     }
                     return true
                 }
-            wave.frame(width: size, height: 34)
+            wave.frame(height: 34)
             HStack {
                 Menu {
                     ForEach(Array(booth.crate.enumerated()), id: \.offset) { _, s in
@@ -132,15 +127,36 @@ struct DeckView: View {
                 } label: { Text(view.sound?.name ?? "EMPTY").font(small(16)).lineLimit(1) }
                 .menuStyle(.button).buttonStyle(.plain)
                 Spacer()
-                Text(String(format: "%+.1f×", view.speed)).font(small(16)).monospacedDigit()
-                Button { booth.decks[index].toggleMotor() } label: {
-                    Text(view.motor ? "STOP" : "START").font(small(16))
-                        .frame(width: 56).padding(.vertical, 3)
-                        .foregroundStyle(paper).background(view.motor ? color : ink)
-                }.buttonStyle(.plain)
+                Text(view.sound?.beat.map { String(format: "%.1f BPM", $0.bpm * view.tempo) } ?? "NO BEAT")
+                    .font(poster(22)).monospacedDigit()
             }
-            .frame(width: size)
+            HStack(spacing: 6) {
+                key(view.playing ? "PAUSE" : "PLAY", index == 0 ? "Q" : "P", on: view.playing, width: 84) { booth.togglePlay(index) }
+                key("CUE", index == 0 ? "W" : "O", on: false, width: 62) { booth.decks[index].goToCue() }
+                    .contextMenu { Button("Set cue here") { booth.decks[index].setCue() } }
+                key("SYNC", index == 0 ? "E" : "I", on: synced, width: 68) { booth.toggleSync(index) }
+                Slide(value: (view.tempo - 0.7) / 0.6, color: color) { booth.setTempo(index, 0.7 + $0 * 0.6) } reset: { booth.setTempo(index, 1) }
+                    .frame(height: 30).padding(.leading, 6)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(String(format: "%+.1f%%", (view.tempo - 1) * 100)).font(small(14)).monospacedDigit()
+                    Text(index == 0 ? "TEMPO  R F" : "TEMPO  U J").font(small(10)).foregroundStyle(ink.opacity(0.65))
+                }.frame(width: 58, alignment: .trailing)
+            }
         }
+        .frame(width: max(size, 400))
+    }
+
+    private var synced: Bool { booth.follower == index && booth.decks.allSatisfy { $0.view.sound?.beat != nil } }
+
+    private func key(_ title: String, _ hint: String, on: Bool, width: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(title).font(poster(20))
+                Text(hint).font(small(12)).opacity(0.7)
+            }
+            .frame(width: width, height: 32)
+            .foregroundStyle(paper).background(on ? color : ink)
+        }.buttonStyle(.plain)
     }
 
     private var record: some View {
@@ -188,9 +204,39 @@ struct DeckView: View {
                 c.fill(Path(CGRect(x: CGFloat(i) * step, y: (s.height - h) / 2, width: step * 0.6, height: h)), with: .color(ink.opacity(0.55)))
             }
             let length = Double(sound.left.count) / sampleRate
+            let cue = view.cue.truncatingRemainder(dividingBy: length) / length
+            var flag = Path(); let cx = (cue < 0 ? cue + 1 : cue) * s.width
+            flag.move(to: CGPoint(x: cx, y: 0)); flag.addLine(to: CGPoint(x: cx + 10, y: 0)); flag.addLine(to: CGPoint(x: cx, y: 10))
+            c.fill(flag, with: .color(ink))
             var at = view.position.truncatingRemainder(dividingBy: length) / length
             if at < 0 { at += 1 }
             c.fill(Path(CGRect(x: at * s.width - 1.5, y: 0, width: 3, height: s.height)), with: .color(color))
+        }
+    }
+}
+
+/// Flat horizontal fader. Double-click to reset.
+struct Slide: View {
+    let value: Double
+    let color: Color
+    let change: (Double) -> Void
+    let reset: () -> Void
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(ink.opacity(0.25)).frame(height: 5)
+                Rectangle().fill(ink.opacity(0.5)).frame(width: 2, height: 14).offset(x: g.size.width / 2 - 1)
+                RoundedRectangle(cornerRadius: 4).fill(color)
+                    .overlay(Rectangle().fill(paper).frame(width: 2, height: 16))
+                    .frame(width: 30, height: 26)
+                    .offset(x: min(1, max(0, value)) * (g.size.width - 30))
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 1).onChanged {
+                change(min(1, max(0, ($0.location.x - 15) / (g.size.width - 30))))
+            })
+            .onTapGesture(count: 2, perform: reset)
         }
     }
 }

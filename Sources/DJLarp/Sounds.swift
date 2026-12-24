@@ -43,7 +43,7 @@ enum Sounds {
                 }
             }
         }
-        return Sound(name: "BOOM BAP", left: normalise(out))
+        return Sound(name: "BOOM BAP", left: normalise(out), beat: Beat(bpm: 92, offset: 0))
     }
 
     /// Buzzy source through three vocal formants.
