@@ -18,7 +18,7 @@ final class Sound {
     /// Short records without a beat play once and stop, like a sampler pad.
     let oneShot: Bool
 
-    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil) {
+    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = [], cues chosen: [Double]? = nil, loud hot: Bool = false) {
         self.padNames = padNames
         let right = right ?? left
         self.name = name; self.left = left; self.right = right
@@ -37,7 +37,7 @@ final class Sound {
         let n = detail.count
         peaks = (0..<240).map { b in detail[min(n - 1, b * n / 240)..<min(n, max(b * n / 240 + 1, (b + 1) * n / 240))].max() ?? 0 }
         let loud = power.sorted()[min(n - 1, n * 9 / 10)]
-        trim = loud > 0.0001 ? min(3, max(0.3, 0.26 / loud)) : 1
+        trim = loud > 0.0001 ? min(3, max(hot ? 0.85 : 0.3, 0.26 / loud)) : 1       // some records are supposed to be too loud
 
         var hits: [(start: Double, end: Double)] = []
         if beat == nil, left.count < Int(20 * sampleRate) {

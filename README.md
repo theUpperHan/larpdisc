@@ -73,7 +73,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 ## Christmas
 
-Two Jingle Bells remixes come with the app. **叮当 猛的** is the tune at 160, screamed by a broken synth over clipped 808s, with the Mac reading machine-translated carols. **Jingle Bap** is the calm one, at 104. In December the loud one is already on deck A. Hit **7** for 猛的.
+Two Jingle Bells remixes come with the app. **叮当 猛的** is the tune at 160, screamed by a broken synth, with the Mac reading machine-translated carols. It drops three times: **2** is rage, **3** is jerk, **4** is four kicks to the bar and no shame. **Jingle Bap** is the calm one, at 104. In December the loud one is already on deck A. Hit **7** for 猛的.
 
 The song is from 1857 and out of copyright. The arrangements are made in code when the app starts: see [Jingle.swift](Sources/DJLarp/Jingle.swift). `DJLarp --export folder` writes them as FLAC.
 
