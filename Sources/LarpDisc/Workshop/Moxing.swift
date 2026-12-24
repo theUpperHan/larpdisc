@@ -100,21 +100,23 @@ enum Moxing {
 
     // MARK: 疯狂鹿
 
-    /// The Mac's voice, a little deeper. Nothing is done to the words.
+    /// Lines in the makers' own voices. They're generated from recordings of the two of them, with their say-so.
+    static let road = file("voice-road")
+    /// One of the makers if the file is there, otherwise the Mac, a little deeper. Nothing is done to the words.
     static func deerVoice(_ word: [Float]?) -> [Float] {
+        let own = file("voice-deer"); if !own.isEmpty { return own }
         guard let word, word.count > 4_000 else { return [] }
         let said = play(word, speed: 0.88), top = max(0.01, said.map(abs).max() ?? 1)
         return said.map { $0 / top }
     }
 
-    /// A man yelling 疯狂鹿. It's a person first: some grit in the throat, and an elk far behind him once he's done.
+    /// A man yelling 疯狂鹿. It's a person first, and an elk far behind him once he's done.
     static func deer(_ word: [Float]?) -> [Float] {
         let voice = deerVoice(word), elk = file("elk")
         guard !voice.isEmpty else { return [] }
         var out = [Float](repeating: 0, count: voice.count + Int(1.3 * sampleRate))
         for i in voice.indices {
-            let rasp = Float(0.88 + 0.12 * sin(2 * .pi * 68 * Double(i) / sampleRate))
-            out[i] = tanh(voice[i] * 2.4) * rasp
+            out[i] = voice[i] * 0.9               // left alone, so it still sounds like him
         }
         for (i, v) in play(elk, speed: 0.94).enumerated() {
             let at = voice.count - 2_400 + i; guard at < out.count else { break }
