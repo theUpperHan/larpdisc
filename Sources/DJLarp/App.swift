@@ -13,22 +13,50 @@ struct DJLarpApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     var body: some Scene {
         Window("DJ LARP", id: "booth") {
-            Stage(booth: delegate.booth).frame(minWidth: 1100, minHeight: 780)
+            Stage(booth: delegate.booth, themes: delegate.themes).frame(minWidth: 1000, minHeight: 680)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 860)
+        .commands { ThemeMenu(themes: delegate.themes, booth: delegate.booth) }
+
+        Window("Theme", id: "theme") { ThemeEditor(themes: delegate.themes) }
+            .defaultSize(width: 420, height: 760)
+            .defaultPosition(.trailing)
+    }
+}
+
+struct ThemeMenu: Commands {
+    @ObservedObject var themes: ThemeStore
+    let booth: Booth
+    @Environment(\.openWindow) private var openWindow
+    var body: some Commands {
+        CommandMenu("Theme") {
+            ForEach(themes.entries) { e in
+                Toggle(e.name, isOn: Binding(get: { themes.current == e.id }, set: { _ in themes.show(e.id) }))
+            }
+            Divider()
+            Button("Next (N)") { themes.next() }
+            Button("Import…") { if let said = themes.choose() { booth.message = said } }
+            Button("Edit…") { openWindow(id: "theme") }.keyboardShortcut("e")
+            Button("Show themes folder") { themes.reveal() }
+        }
     }
 }
 
 final class Delegate: NSObject, NSApplicationDelegate {
-    let booth = Booth()
+    let booth = Booth(), themes = ThemeStore()
+    private var opened = 0
+    func application(_ app: NSApplication, open urls: [URL]) {
+        for u in urls { booth.open(u, deck: opened % 2, themes: themes); if u.pathExtension.lowercased() != "djlarp" { opened += 1 } }
+    }
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular); NSApp.activate()
         booth.start()
+        booth.onNextTheme = { [themes] in themes.next() }
         let args = CommandLine.arguments
         // `open "build/DJ LARP.app" --args a.flac b.flac` starts with those on decks A and B.
         for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") }).prefix(2).enumerated() {
-            booth.load(URL(fileURLWithPath: path), deck: deck)
+            booth.open(URL(fileURLWithPath: path), deck: deck, themes: themes)
         }
         if args.contains("--demo") { booth.demo() }
         if let i = args.firstIndex(of: "--shot"), i + 1 < args.count { shoot(args[i + 1]) }
@@ -36,16 +64,25 @@ final class Delegate: NSObject, NSApplicationDelegate {
     /// `--demo --shot out.png`: silent, saves a picture of the window, quits.
     private func shoot(_ path: String) {
         booth.silence()
+        if let i = CommandLine.arguments.firstIndex(of: "--theme") { themes.show(CommandLine.arguments[i + 1]) }
         NSApp.windows.first { $0.isVisible }?.level = .floating   // covered windows stop animating
         if CommandLine.arguments.contains("--live-look") { booth.live = true }   // the look only, cursor untouched
+        if CommandLine.arguments.contains("--editor") {
+            themes.arranging = true
+            if let m = NSApp.mainMenu?.items.first(where: { $0.title == "Theme" })?.submenu, let i = m.items.firstIndex(where: { $0.title == "Edit…" }) { m.performActionForItem(at: i) }
+        }
         let recording = CommandLine.arguments.contains("--rec")
         if recording { booth.toggleRecording() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
-            guard let v = NSApp.windows.first(where: { $0.isVisible })?.contentView,
-                  let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
-            v.cacheDisplay(in: v.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
-            print("visible:", v.window?.occlusionState.contains(.visible) ?? false, "scratches:", self.booth.decks[1].view.reversals, "pads:", self.booth.padCount, "message:", self.booth.message ?? "none", "decks:", self.booth.decks.map { $0.view.sound?.name ?? "-" })
+            func save(_ title: String, _ path: String) -> NSView? {
+                guard let v = NSApp.windows.first(where: { $0.isVisible && $0.title == title })?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return nil }
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                return v
+            }
+            _ = save("Theme", path + ".editor.png")
+            guard let v = save("DJ LARP", path) else { exit(1) }
+            print("visible:", v.window?.occlusionState.contains(.visible) ?? false, "scratches:", self.booth.decks[1].view.reversals, "pads:", self.booth.padCount, "theme:", self.themes.theme.name, self.themes.problems, "message:", self.booth.message ?? "none", "decks:", self.booth.decks.map { $0.view.sound?.name ?? "-" })
             guard recording else { return NSApp.terminate(nil) }
             self.booth.toggleRecording()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { print(self.booth.message ?? "no message"); NSApp.terminate(nil) }

@@ -1,0 +1,46 @@
+{
+  "djlarp": 1,
+  "name": "33",
+  "author": "DJ LARP",
+  "base": "Takeover",
+  // A 1960s sleeve, cut at 33 and a third degrees. Three inks, cheap paper, bad registration.
+  "colors": {
+    "background": "#16110d", "text": "#efe2c4", "line": "#16110d",
+    "a": "#0f4a5a", "b": "#c2321b", "onA": "#efe2c4", "onB": "#efe2c4",
+    "record": "#16110d", "needle": "#efe2c4",
+    "key": "#efe2c4", "keyText": "#16110d", "accent": "#e5a823"
+  },
+  "fonts": {
+    "display": { "family": "Futura", "weight": "bold", "width": "condensed", "letters": "upper", "spacing": -0.02 },
+    "body": { "family": "Futura", "weight": "medium", "letters": "asis", "spacing": 0 }
+  },
+  "stage": { "split": "fixed", "angle": 33.3, "beats": false, "grain": 0.5, "halftone": 0.8 },
+  "record": { "style": "cut", "size": 0.86, "x": 0.4, "y": 0.52, "xB": 0.64, "yB": 0.52 },
+  "title": { "size": 132, "lines": 1, "angle": -56.7, "align": "center", "x": 0.86, "y": 0.5, "xB": 0.15, "yB": 0.5, "color": "on", "knockout": false, "misprint": 5 },
+  "bpm": { "size": 52, "corner": "outside" },
+  "keys": { "style": "block", "align": "center", "slant": 33.3, "gap": 4, "scale": 0.95 },
+  "meters": { "style": "bars" },
+  "fader": { "style": "handle" },
+  "closeup": { "bar": 3, "space": 2 },
+  "layout": {
+    "stage": [0, 0, 1280, 560],
+    "wordmark": { "frame": [84, 6, 150, 32], "size": 22 },
+    "hint": { "frame": [240, 6, 170, 32], "size": 13 },
+    "rank": { "frame": [850, 6, 212, 32], "size": 13, "align": "right" },
+    "live": [1070, 8, 194, 30],
+    "closeupA": [0, 560, 1280, 26],
+    "closeupB": [0, 586, 1280, 26],
+    "keysA": [16, 620, 520, 200],
+    "eqA": [548, 664, 86, 100],
+    "eqB": [646, 664, 86, 100],
+    "keysMix": [500, 620, 280, 34],
+    "fader": [530, 776, 220, 44],
+    "keysB": [744, 620, 520, 200],
+    "crateA": { "frame": [16, 826, 210, 28], "size": 13 },
+    "tempoA": [236, 826, 238, 28],
+    "overviewA": [486, 828, 150, 24],
+    "overviewB": [644, 828, 150, 24],
+    "tempoB": [806, 826, 238, 28],
+    "crateB": { "frame": [1056, 826, 208, 28], "size": 13 }
+  }
+}

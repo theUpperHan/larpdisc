@@ -260,6 +260,31 @@ enum SelfTest {
         let scratch = play([(1, 0.2), (2, 0.2), (2, 0.3), (1, 0.4), (0, 0)])
         check("two fingers scratch", scratch.contains(.hold(true)) && scratch.last == .hold(false) && abs(drags(scratch) - 20) < 0.01)
         check("four fingers are ignored", play([(4, 0.2), (4, 0.6), (2, 0.8), (0, 0)]).isEmpty)
+        // Themes
+        func theme(_ text: String) -> (Theme?, [String]) {
+            do {
+                let own = try Theme.json(Data(text.utf8)), base = try ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp"))
+                var p: [String] = []; let t = Theme(Theme.merge(base, own), problems: &p); return (t, p)
+            } catch { return (nil, [error.localizedDescription]) }
+        }
+        for name in ["takeover", "blast", "33"] {
+            var p: [String] = []
+            let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".djlarp"))).map { Theme($0, problems: &p) }
+            check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count == Theme.colorNames.count && t!.slots.count == Theme.parts.count
+                  && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB"].contains(s.path) || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
+            if let t {      // what we save must read back the same
+                var q: [String] = []; let again = (try? Theme.json(Data(Theme.write(t.raw).utf8))).map { Theme($0, problems: &q) }
+                check("theme \(name) survives saving", again != nil && q.isEmpty && NSDictionary(dictionary: again!.raw).isEqual(to: t.raw))
+            }
+        }
+        let tiny = theme("{ \"djlarp\": 1, \"name\": \"Pink\", \"colors\": { \"a\": \"#f0a\", \"accent\": \"a\" }, }")
+        check("five-line theme works", tiny.1.isEmpty && tiny.0?.name == "Pink" && tiny.0?.color("accent") == Theme.hex("#ff00aa") && tiny.0?.color("b") == Theme.hex("#12f08a"))
+        let typo = theme("{ djlarp: 1, colors: { backgroud: '#fff', a: 'orangeish' }, keys: { style: 'cel', slant: 900 }, rows: { keysA: [['play', 'coo']] }, layout: { stage: [0, 0], fadr: [0,0,9,9] } }")
+        check("typos are explained, not fatal", typo.0 != nil && typo.1.count == 7 && typo.1.contains { $0.contains("Did you mean \"background\"") } && typo.1.contains { $0.contains("Did you mean \"cue\"") }, "\n        " + typo.1.joined(separator: "\n        "))
+        check("bad values fall back to Takeover's", typo.0?.w("keys.style") == "cell" && typo.0?.color("a") == Theme.hex("#ff3c00") && typo.0?.slots["stage"]?.frame.width == 1280 && typo.0?.n("keys.slant") == 45)
+        for (what, bad) in [("not JSON", "hello"), ("a list", "[1]"), ("no version", "{}"), ("newer version", "{\"djlarp\": 99}"), ("empty", "")] { check("refuses \(what)", theme(bad).0 == nil, theme(bad).1.first ?? "") }
+        check("file names are safe", ThemeStore.fileName("../../etc/pass:wd") == "etcpasswd.djlarp" && ThemeStore.fileName("///") == "Theme.djlarp")
+        check("a part can be hidden", theme("{\"djlarp\":1,\"layout\":{\"rank\":null}}").0?.slots["rank"] == nil)
         check("output is finite", finite)
         return ok
     }

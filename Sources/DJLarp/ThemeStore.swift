@@ -1,0 +1,172 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The themes on offer, the one on screen, and the folder they live in.
+final class ThemeStore: ObservableObject {
+    struct Entry: Identifiable { let id: String, name: String, url: URL, builtIn: Bool }
+
+    @Published private(set) var theme: Theme
+    @Published private(set) var entries: [Entry] = []
+    @Published private(set) var problems: [String] = []
+    @Published private(set) var current = "takeover"
+    @Published private(set) var edited = false
+    @Published var arranging = false
+    private var stamp: Date?
+    private var watcher: Timer?
+    private var undo: [[String: Any]] = []
+
+    static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("DJ LARP/Themes")
+    static var builtInFolder: URL {
+        let bundled = Bundle.main.resourceURL?.appendingPathComponent("Themes")
+        if let bundled, FileManager.default.fileExists(atPath: bundled.path) { return bundled }
+        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("themes")
+    }
+
+    init() {
+        var ignored: [String] = []
+        theme = Theme((try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp"))) ?? [:], problems: &ignored)
+        scan()
+        show(UserDefaults.standard.string(forKey: "theme") ?? "takeover")
+        // Saving in a text editor shows up here within a second.
+        watcher = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.check() }
+    }
+
+    /// Reads a file and fills in what it leaves out from its base, Takeover unless it says otherwise.
+    static func complete(_ url: URL, depth: Int = 0) throws -> [String: Any] {
+        guard depth < 5 else { throw Theme.Problem("These themes are based on each other in a circle.") }
+        let own = try Theme.json(Data(contentsOf: url))
+        let isRoot = url.lastPathComponent == "takeover.djlarp" && url.deletingLastPathComponent().path == builtInFolder.path
+        if isRoot { return own }
+        let base = own["base"] as? String ?? "takeover"
+        guard let found = find(base, not: url) else { throw Theme.Problem("It builds on a theme called \"\(base)\", which isn't here.") }
+        return Theme.merge(try complete(found, depth: depth + 1), own)
+    }
+    private static func find(_ name: String, not me: URL) -> URL? {
+        for dir in [builtInFolder, folder] {
+            for f in files(dir) where f.path != me.path {
+                if f.deletingPathExtension().lastPathComponent.lowercased() == name.lowercased() { return f }
+                if let n = (try? Theme.json(Data(contentsOf: f)))?["name"] as? String, n.lowercased() == name.lowercased() { return f }
+            }
+        }
+        return nil
+    }
+    private static func files(_ dir: URL) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension.lowercased() == "djlarp" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    func scan() {
+        let order = ["takeover", "blast", "33"]
+        entries = [(ThemeStore.builtInFolder, true), (ThemeStore.folder, false)].flatMap { dir, builtIn in
+            ThemeStore.files(dir).map { url in
+                let stem = url.deletingPathExtension().lastPathComponent
+                let name = (try? Theme.json(Data(contentsOf: url)))?["name"] as? String ?? stem
+                return Entry(id: builtIn ? stem : "user/" + stem, name: name, url: url, builtIn: builtIn)
+            }.sorted { (order.firstIndex(of: $0.id) ?? 9) < (order.firstIndex(of: $1.id) ?? 9) }
+        }
+    }
+    var entry: Entry? { entries.first { $0.id == current } }
+
+    func show(_ id: String) {
+        guard let e = entries.first(where: { $0.id == id }) ?? entries.first else { return }
+        do {
+            var found: [String] = []
+            let t = Theme(try ThemeStore.complete(e.url), problems: &found)
+            theme = t; problems = found; current = e.id; edited = false; undo = []
+            stamp = modified(e.url)
+            UserDefaults.standard.set(e.id, forKey: "theme")
+        } catch { problems = ["\(e.name): \(error.localizedDescription)"]; stamp = modified(e.url) }
+    }
+    func next() {
+        guard let i = entries.firstIndex(where: { $0.id == current }) else { return }
+        show(entries[(i + 1) % entries.count].id)
+    }
+
+    private func modified(_ u: URL) -> Date? { try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date }
+    private func check() {
+        guard let e = entry, !e.builtIn, !edited, let m = modified(e.url), m != stamp else { return }
+        scan(); show(e.id)
+    }
+
+    // MARK: Bringing files in
+
+    /// Checks a theme, copies it into the themes folder and puts it on. Themes hold settings only: nothing in one can run.
+    @discardableResult func bring(_ url: URL) -> String {
+        do {
+            let data = try Data(contentsOf: url)
+            let own = try Theme.json(data)
+            _ = try ThemeStore.complete(url)
+            try FileManager.default.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
+            var to = ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(own["name"] as? String ?? url.deletingPathExtension().lastPathComponent))
+            if url.standardizedFileURL.deletingLastPathComponent().path == ThemeStore.folder.standardizedFileURL.path { to = url }
+            else if (try? Data(contentsOf: to)) != data { to = ThemeStore.free(to); try data.write(to: to) }
+            scan(); show("user/" + to.deletingPathExtension().lastPathComponent)
+            let name = own["name"] as? String ?? "theme"
+            return problems.isEmpty ? "\(name) is on." : "\(name) is on, with \(problems.count) thing\(problems.count == 1 ? "" : "s") to fix. See Theme > Edit."
+        } catch {
+            return "\(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+    static func fileName(_ s: String) -> String {
+        let safe = String(s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || " -_".unicodeScalars.contains($0) }.map(Character.init)).trimmingCharacters(in: .whitespaces)
+        return (safe.isEmpty ? "Theme" : String(safe.prefix(50))) + ".djlarp"
+    }
+    static func free(_ url: URL) -> URL {
+        var u = url, n = 2
+        while FileManager.default.fileExists(atPath: u.path) {
+            u = url.deletingLastPathComponent().appendingPathComponent("\(url.deletingPathExtension().lastPathComponent) \(n).djlarp"); n += 1
+        }
+        return u
+    }
+    func choose() -> String? {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [UTType(filenameExtension: "djlarp") ?? .json]
+        return p.runModal() == .OK ? p.url.map { bring($0) } : nil
+    }
+
+    // MARK: Editing
+
+    func change(_ path: String, _ value: Any, keepUndo: Bool = true) {
+        if keepUndo { undo.append(theme.raw); if undo.count > 200 { undo.removeFirst() } }
+        apply(Theme.set(theme.raw, path.split(separator: "."), value))
+    }
+    private func apply(_ raw: [String: Any]) {
+        var found: [String] = []
+        theme = Theme(raw, problems: &found); problems = found; edited = true
+    }
+    func undoChange() { if let last = undo.popLast() { apply(last) } }
+    var canUndo: Bool { !undo.isEmpty }
+
+    /// Moves one part on the 1280 by 860 sheet.
+    func place(_ part: String, _ r: CGRect, keepUndo: Bool) {
+        let old = Theme.value(theme.raw, "layout.\(part)")
+        let frame = [r.minX, r.minY, r.width, r.height].map { Int($0.rounded()) }
+        if var o = old as? [String: Any] { o["frame"] = frame; change("layout.\(part)", o, keepUndo: keepUndo) }
+        else { change("layout.\(part)", frame, keepUndo: keepUndo) }
+    }
+
+    /// Saves over your own theme. A built-in one becomes a new copy.
+    func save(as name: String? = nil) throws {
+        try FileManager.default.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
+        var raw = theme.raw; raw["djlarp"] = Theme.version; raw["base"] = nil
+        var url = entry?.url
+        if name != nil || entry?.builtIn != false {
+            let wanted = name ?? "My \(theme.name)"
+            raw["name"] = wanted
+            url = ThemeStore.free(ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(wanted)))
+        }
+        guard let url else { return }
+        try Theme.write(raw).write(to: url, atomically: true, encoding: .utf8)
+        scan(); show("user/" + url.deletingPathExtension().lastPathComponent)
+    }
+    func revert() { show(current) }
+    func reveal() {
+        try? FileManager.default.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
+        if let e = entry, !e.builtIn { NSWorkspace.shared.activateFileViewerSelecting([e.url]) } else { NSWorkspace.shared.open(ThemeStore.folder) }
+    }
+    func openInEditor() {
+        guard let e = entry, !e.builtIn else { return }
+        NSWorkspace.shared.open([e.url], withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"), configuration: NSWorkspace.OpenConfiguration())
+    }
+}
