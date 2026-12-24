@@ -75,7 +75,7 @@ final class Booth: ObservableObject {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
-        hype.say(["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."].map { ($0, "") }) { [weak self] said in
+        hype.say(["Fresh!", "Oh yeah!", "Larp Disc!", "I am a real DJ."].map { ($0, "") }) { [weak self] said in
             let lines = said.compactMap { $0 }
             if !lines.isEmpty { self?.crate.append(Sounds.kit("HYPE KIT", lines)) }
         }
@@ -311,7 +311,7 @@ final class Booth: ObservableObject {
             recordingSince = nil
             source?.removeTap(onBus: 0)
             recorder.finish { [weak self] url in
-                self?.message = url.map { "Saved \($0.lastPathComponent) in Music > DJ LARP" } ?? "Nothing was recorded."
+                self?.message = url.map { "Saved \($0.lastPathComponent) in Music > LarpDisc" } ?? "Nothing was recorded."
                 if let url, self?.live == false { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
             return
@@ -342,7 +342,7 @@ final class Booth: ObservableObject {
 
     /// A song or a theme, from wherever: dropped, double-clicked or passed at launch.
     func open(_ url: URL, deck: Int, themes: ThemeStore) {
-        guard ["djlarp", "djlarpack"].contains(url.pathExtension.lowercased()) else { return load(url, deck: deck) }
+        guard ["larpdisc", "larpdiscpack", "djlarp", "djlarpack"].contains(url.pathExtension.lowercased()) else { return load(url, deck: deck) }
         let said = themes.bring(url)
         message = said
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in if self?.message == said { self?.message = nil } }
@@ -423,16 +423,16 @@ final class Booth: ObservableObject {
     }
 }
 
-/// Writes the mix to an .m4a in ~/Music/DJ LARP.
+/// Writes the mix to an .m4a in ~/Music/LarpDisc.
 final class Recorder {
     private let queue = DispatchQueue(label: "recorder")
     private var file: AVAudioFile?
 
     func begin(_ format: AVAudioFormat) throws {
-        let folder = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("DJ LARP")
+        let folder = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("LarpDisc")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = DateFormatter(); stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let url = folder.appendingPathComponent("DJ LARP \(stamp.string(from: Date())).m4a")
+        let url = folder.appendingPathComponent("LarpDisc \(stamp.string(from: Date())).m4a")
         let file = try AVAudioFile(forWriting: url, settings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: format.sampleRate,
             AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 256_000,

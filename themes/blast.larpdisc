@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Blast",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   "base": "Takeover",
   // The music blows the record apart. Every spike is the track itself.
   "colors": {

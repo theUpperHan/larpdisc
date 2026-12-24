@@ -367,8 +367,27 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             check("music makes room for a pad", under < alone * 0.65 && abs(after - alone) < alone * 0.03, String(format: "%.2f, %.2f, %.2f", alone, under, after))
         }
 
+        func theme(_ text: String) -> (Theme?, [String]) {
+            do {
+                let own = try Theme.json(Data(text.utf8)), base = try ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc"))
+                var p: [String] = []; let t = Theme(Theme.merge(base, own), problems: &p); return (t, p)
+            } catch { return (nil, [error.localizedDescription]) }
+        }
+        do {    // the old name still works
+            let old = theme("{ \"djlarp\": 1, \"name\": \"Old\" }")
+            check("files from DJ LARP still open", old.1.isEmpty && old.0?.name == "Old")
+            let fm = FileManager.default, home = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString), themes = home.appendingPathComponent("Library/Application Support/DJ LARP/Themes")
+            try? fm.createDirectory(at: themes, withIntermediateDirectories: true); try? fm.createDirectory(at: home.appendingPathComponent("Music/DJ LARP"), withIntermediateDirectories: true)
+            fm.createFile(atPath: themes.appendingPathComponent("Mine.djlarp").path, contents: Data("{\"djlarp\":1}".utf8))
+            let was = UserDefaults(suiteName: "larpdisc.test.old")!, now = UserDefaults(suiteName: "larpdisc.test.new")!
+            now.removeObject(forKey: "theme"); was.set("blast", forKey: "theme")
+            ThemeStore.moveIn(home: home, from: was, to: now); ThemeStore.moveIn(home: home, from: was, to: now)
+            check("themes, recordings and settings move over", fm.fileExists(atPath: home.appendingPathComponent("Library/Application Support/LarpDisc/Themes/Mine.djlarp").path) && fm.fileExists(atPath: home.appendingPathComponent("Music/LarpDisc").path) && !fm.fileExists(atPath: themes.path) && now.string(forKey: "theme") == "blast")
+            was.removePersistentDomain(forName: "larpdisc.test.old"); now.removePersistentDomain(forName: "larpdisc.test.new"); try? fm.removeItem(at: home)
+        }
+
         do {    // packs
-            let pack = ThemeStore.builtInFolder.appendingPathComponent("Christmas.djlarpack"), raw = (try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.djlarp")))) ?? [:]
+            let pack = ThemeStore.builtInFolder.appendingPathComponent("Christmas.larpdiscpack"), raw = (try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc")))) ?? [:]
             let got = Pack.records(raw, in: pack), names = got.sounds.map(\.name)
             check("the Christmas pack is whole", got.problems.isEmpty && got.sounds.count == 5 && got.start.allSatisfy(names.contains), got.problems.joined(separator: " ") + names.joined(separator: ", "))
             let kits = got.sounds.filter { $0.beat == nil }
@@ -378,29 +397,23 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 let at = Int(song.cues[1] * sampleRate), early = song.left[(at - 4_000)..<(at - 200)].map(abs).max()!, late = song.left[at..<(at + 480)].map(abs).max()!
                 check("the drop lands on its pad", early < 0.03 && late > 0.4, String(format: "%.3f before, %.2f after", early, late))
             }
-            var bad = raw; bad["records"] = [["name": "Sneaky", "file": "../takeover.djlarp"], ["name": "Gone", "file": "sounds/nope.flac"], ["name": "Abs", "file": "/etc/hosts"], ["name": "OK", "pads": [["name": "a", "file": "sounds/chime.flac"], ["name": "b", "file": "../../x"]]]]
+            var bad = raw; bad["records"] = [["name": "Sneaky", "file": "../takeover.larpdisc"], ["name": "Gone", "file": "sounds/nope.flac"], ["name": "Abs", "file": "/etc/hosts"], ["name": "OK", "pads": [["name": "a", "file": "sounds/chime.flac"], ["name": "b", "file": "../../x"]]]]
             let sad = Pack.records(bad, in: pack)
             check("packs can't reach outside, and one bad file isn't fatal", sad.sounds.map(\.name) == ["OK"] && sad.sounds[0].hits.count == 1 && sad.problems.count == 4, "\(sad.problems)")
-            let away = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).djlarpack")
+            let away = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).larpdiscpack")
             try? Pack.install(pack, to: away)
-            check("a pack installs complete", Pack.records((try? Theme.json(Data(contentsOf: away.appendingPathComponent("theme.djlarp")))) ?? [:], in: away).sounds.count == 5)
+            check("a pack installs complete", Pack.records((try? Theme.json(Data(contentsOf: away.appendingPathComponent("theme.larpdisc")))) ?? [:], in: away).sounds.count == 5)
             try? FileManager.default.removeItem(at: away)
-            var p: [String] = []; let t = (try? ThemeStore.complete(pack.appendingPathComponent("theme.djlarp"))).map { Theme($0, problems: &p) }
+            var p: [String] = []; let t = (try? ThemeStore.complete(pack.appendingPathComponent("theme.larpdisc"))).map { Theme($0, problems: &p) }
             let plain = ThemeStore.builtInThemes().allSatisfy { $0.body.family == "system" && $0.body.chinese.isEmpty && $0.body.width == "standard" }
             check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 12)
             check("the Christmas theme is clean", t != nil && p.isEmpty, p.joined(separator: " "))
         }
 
         // Themes
-        func theme(_ text: String) -> (Theme?, [String]) {
-            do {
-                let own = try Theme.json(Data(text.utf8)), base = try ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.djlarp"))
-                var p: [String] = []; let t = Theme(Theme.merge(base, own), problems: &p); return (t, p)
-            } catch { return (nil, [error.localizedDescription]) }
-        }
         for name in ["takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
             var p: [String] = []
-            let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".djlarp"))).map { Theme($0, problems: &p) }
+            let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".larpdisc"))).map { Theme($0, problems: &p) }
             check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1
                   && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || s.path.hasPrefix("fonts.wordmark.") || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
             if let t {      // what we save must read back the same
@@ -408,14 +421,14 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 check("theme \(name) survives saving", again != nil && q.isEmpty && NSDictionary(dictionary: again!.raw).isEqual(to: t.raw))
             }
         }
-        let tiny = theme("{ \"djlarp\": 1, \"name\": \"Pink\", \"colors\": { \"a\": \"#f0a\", \"accent\": \"a\" }, }")
-        check("five-line theme works", tiny.1.isEmpty && tiny.0?.name == "Pink" && tiny.0?.color("accent") == Theme.hex("#ff00aa") && tiny.0?.color("b") == theme("{ \"djlarp\": 1 }").0?.color("b"))
-        let typo = theme("{ djlarp: 1, colors: { backgroud: '#fff', a: 'orangeish' }, keys: { style: 'cel', slant: 900 }, rows: { keysA: [['play', 'coo']] }, layout: { stage: [0, 0], fadr: [0,0,9,9] } }")
+        let tiny = theme("{ \"larpdisc\": 1, \"name\": \"Pink\", \"colors\": { \"a\": \"#f0a\", \"accent\": \"a\" }, }")
+        check("five-line theme works", tiny.1.isEmpty && tiny.0?.name == "Pink" && tiny.0?.color("accent") == Theme.hex("#ff00aa") && tiny.0?.color("b") == theme("{ \"larpdisc\": 1 }").0?.color("b"))
+        let typo = theme("{ larpdisc: 1, colors: { backgroud: '#fff', a: 'orangeish' }, keys: { style: 'cel', slant: 900 }, rows: { keysA: [['play', 'coo']] }, layout: { stage: [0, 0], fadr: [0,0,9,9] } }")
         check("typos are explained, not fatal", typo.0 != nil && typo.1.count == 7 && typo.1.contains { $0.contains("Did you mean \"background\"") } && typo.1.contains { $0.contains("Did you mean \"cue\"") }, "\n        " + typo.1.joined(separator: "\n        "))
-        check("bad values fall back to Takeover's", typo.0?.w("keys.style") == "cell" && typo.0?.color("a") == theme("{ \"djlarp\": 1 }").0?.color("a") && typo.0?.slots["stage"]?.frame.width == 1280 && typo.0?.n("keys.slant") == 45)
-        for (what, bad) in [("not JSON", "hello"), ("a list", "[1]"), ("no version", "{}"), ("newer version", "{\"djlarp\": 99}"), ("empty", "")] { check("refuses \(what)", theme(bad).0 == nil, theme(bad).1.first ?? "") }
-        check("file names are safe", ThemeStore.fileName("../../etc/pass:wd") == "etcpasswd.djlarp" && ThemeStore.fileName("///") == "Theme.djlarp")
-        check("a part can be hidden", theme("{\"djlarp\":1,\"layout\":{\"rank\":null}}").0?.slots["rank"] == nil)
+        check("bad values fall back to Takeover's", typo.0?.w("keys.style") == "cell" && typo.0?.color("a") == theme("{ \"larpdisc\": 1 }").0?.color("a") && typo.0?.slots["stage"]?.frame.width == 1280 && typo.0?.n("keys.slant") == 45)
+        for (what, bad) in [("not JSON", "hello"), ("a list", "[1]"), ("no version", "{}"), ("newer version", "{\"larpdisc\": 99}"), ("empty", "")] { check("refuses \(what)", theme(bad).0 == nil, theme(bad).1.first ?? "") }
+        check("file names are safe", ThemeStore.fileName("../../etc/pass:wd") == "etcpasswd.larpdisc" && ThemeStore.fileName("///") == "Theme.larpdisc")
+        check("a part can be hidden", theme("{\"larpdisc\":1,\"layout\":{\"rank\":null}}").0?.slots["rank"] == nil)
         check("output is finite", finite)
         return ok
     }

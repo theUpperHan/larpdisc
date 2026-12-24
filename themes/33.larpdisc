@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "33",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   "base": "Takeover",
   // A 1960s sleeve, cut at 33 and a third degrees. Three inks, cheap paper, bad registration.
   "colors": {

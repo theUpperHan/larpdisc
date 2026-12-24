@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Pocket",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   // One colour, one battery, under the covers.
   "colors": {
     "background": "#a3b18a", "text": "#1d2a16", "line": "#1d2a16",

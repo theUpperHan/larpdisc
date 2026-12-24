@@ -1,7 +1,7 @@
 {
-  "djlarp": 1,
+  "larpdisc": 1,
   "name": "Riso",
-  "author": "DJ LARP",
+  "author": "LarpDisc",
   // Two loud inks on a copier that needs a service.
   "colors": {
     "background": "#fbf9f4", "text": "#1a1f4b", "line": "#1a1f4b",

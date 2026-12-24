@@ -2,6 +2,8 @@ import Foundation
 
 /// The records a pack brings along: a list in its theme file, pointing at sound files next to it.
 enum Pack {
+    static let themeNames = ["theme.larpdisc", "theme.djlarp"]      // the second is from when the app was DJ LARP
+    static func theme(in folder: URL) -> URL? { themeNames.map { folder.appendingPathComponent($0) }.first { FileManager.default.fileExists(atPath: $0.path) } }
     static let limit = 300_000_000        // bytes, for the whole folder
 
     /// A sound file inside the pack. Anything that points outside is refused.
@@ -45,7 +47,8 @@ enum Pack {
 
     /// Copies a pack somebody sent us: the theme and the sounds it lists, and nothing else.
     static func install(_ from: URL, to: URL) throws {
-        let theme = from.appendingPathComponent("theme.djlarp"), raw = try Theme.json(Data(contentsOf: theme)), fm = FileManager.default
+        guard let theme = theme(in: from) else { throw Theme.Problem("There's no theme inside.") }
+        let raw = try Theme.json(Data(contentsOf: theme)), fm = FileManager.default
         var names = Set<String>(), size = 0
         for r in raw["records"] as? [[String: Any]] ?? [] {
             if let f = r["file"] as? String { names.insert(f) }
@@ -57,7 +60,7 @@ enum Pack {
         let draft = to.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)")
         do {
             try fm.createDirectory(at: draft, withIntermediateDirectories: true)
-            try fm.copyItem(at: theme, to: draft.appendingPathComponent("theme.djlarp"))
+            try fm.copyItem(at: theme, to: draft.appendingPathComponent("theme.larpdisc"))
             for (n, u) in files {
                 let t = draft.appendingPathComponent(n)
                 try fm.createDirectory(at: t.deletingLastPathComponent(), withIntermediateDirectories: true)
