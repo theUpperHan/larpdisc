@@ -6,6 +6,8 @@
 
 Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your fingers on it and go *wikki wikki*.
 
+Got two external trackpads? DJ LARP uses those and leaves the built-in one alone.
+
 Only have one trackpad? The left half is deck A and the right half is deck B. You are still a DJ.
 
 ## Run it

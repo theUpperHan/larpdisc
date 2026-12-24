@@ -83,6 +83,14 @@ enum SelfTest {
         for s in Sounds.builtIns() { check("sound \(s.name)", s.left.allSatisfy(\.isFinite) && s.peaks.max()! > 0.3) }
         let ping = try? Sounds.load(URL(fileURLWithPath: "/System/Library/Sounds/Ping.aiff"))
         check("loads an audio file", (ping?.left.count ?? 0) > 10_000 && ping!.peaks.max()! > 0.01, "\(ping?.left.count ?? 0) samples")
+        func pads(_ builtIn: Bool...) -> [Bool] {
+            Trackpads.choose(builtIn.enumerated().map {
+                Pad(ref: UnsafeMutableRawPointer(bitPattern: $0.offset + 1)!, builtIn: $0.element, width: 1, height: 1)
+            }).map(\.builtIn)
+        }
+        check("two external pads win over built-in", pads(true, false, false) == [false, false])
+        check("one external pad pairs with built-in", pads(false, true) == [true, false])
+        check("built-in works alone", pads(true) == [true])
         check("output is finite", finite)
         return ok
     }

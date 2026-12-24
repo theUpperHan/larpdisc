@@ -77,8 +77,13 @@ final class Trackpads {
             found.append(Pad(ref: ref, builtIn: MT.builtIn?(ref) ?? false,
                              width: Float(w) / 100, height: Float(h) / 100))
         }
-        found.sort { $0.builtIn && !$1.builtIn }
-        return (found, array)
+        return (Trackpads.choose(found), array)
+    }
+
+    /// Two external trackpads beat the built-in one. Otherwise built-in is deck A.
+    static func choose(_ found: [Pad]) -> [Pad] {
+        let external = found.filter { !$0.builtIn }
+        return external.count >= 2 ? Array(external.prefix(2)) : found.filter(\.builtIn) + external
     }
 
     /// Picks up pads that were plugged in or removed. Returns true when the set changed.
