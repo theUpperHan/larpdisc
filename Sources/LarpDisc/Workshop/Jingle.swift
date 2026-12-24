@@ -173,7 +173,7 @@ enum Jingle {
     /// Three minutes at 160, and no two drops alike: rage, a wall of bass, four to the floor, Jersey club, then drum and bass.
     /// Counted at 80, so its claps land on two and four next to everything else.
     static func rage(voices given: [[Float]]) -> Sound {
-        let voices = given + (given.count == shouts.count ? [Moxing.tagShout(), Moxing.tagChop()] : []), tag = shouts.count
+        let voices = given + (given.count == shouts.count ? [Moxing.tagShout(), Moxing.tagChop(), Array(given[0].dropFirst(Int(1.07 * sampleRate)))] : []), tag = shouts.count
         let spb = 60.0 / 160, total = Int((Double(rageBars) * 4 * spb * sampleRate).rounded())
         let empty = [Float](repeating: 0, count: total)
         var drumL = empty, drumR = empty, bass = empty, sub = empty, synthL = empty, synthR = empty, softL = empty, softR = empty, chordL = empty, chordR = empty, voxL = empty, voxR = empty, none = empty
@@ -544,8 +544,8 @@ enum Jingle {
         // The tag melts. Its last word is chopped into the build, further away each time, and what's left of the vowel sings the chords.
         if voices.count > tag + 1, !voices[tag + 1].isEmpty {
             let chop = voices[tag + 1]
-            for k in 0..<15 {
-                let far = Float(k) / 16, start = Int((14.25 + Double(k)) * spb * sampleRate), dark = 0.30 * pow(0.09, far), n = Int(0.42 * spb * sampleRate); var low: Float = 0, thin: Float = 0
+            for k in 0..<11 {
+                let far = Float(k) / 12, start = Int((18.25 + Double(k)) * spb * sampleRate), dark = 0.30 * pow(0.09, far), n = Int(0.42 * spb * sampleRate); var low: Float = 0, thin: Float = 0
                 let side: Float = k % 2 == 0 ? -0.6 : 0.6
                 for i in 0..<min(n, chop.count) {
                     low += (chop[i] - low) * dark; thin += (low - thin) * 0.03
@@ -553,18 +553,18 @@ enum Jingle {
                     softL[start + i] += v * (1 - max(0, side)); softR[start + i] += v * (1 + min(0, side))
                 }
             }
-            for (from, length, notes) in [(13.6, 2.4, [-12.0, -8, -5]), (16, 4, [-12, -7, -3]), (20, 4, [-12, -8, -5]), (24, 5, [-10, -5, -1])] {
+            for (from, length, notes) in [(17.6, 2.4, [-12.0, -7, -3]), (20, 4, [-12, -8, -5]), (24, 5, [-10, -5, -1])] {
                 for (n, semis) in notes.enumerated() {
                     let x = Moxing.sung(hz(semis), length * spb + 0.12), start = Int(from * spb * sampleRate), side = Float(n - 1) * 0.5
                     for (i, v) in x.enumerated() where start + i < total {
-                        let beat = from + Double(i) / sampleRate / spb, grow = Float(0.07 + 0.17 * min(1, max(0, (beat - 13.6) / 12)))
+                        let beat = from + Double(i) / sampleRate / spb, grow = Float(0.07 + 0.17 * min(1, max(0, (beat - 17.6) / 9)))
                         let g = grow * Float(min(1, Double(i) / 5_000) * min(1, Double(x.count - i) / 5_760))
                         softL[start + i] += v * g * (1 - max(0, side)); softR[start + i] += v * g * (1 + min(0, side))
                     }
                 }
             }
         }
-        speak(0, 15.9, 0.6, 0.87)
+        speak(tag + 2, 19.5, 0.6, 0.87)            // the tag takes a while, so she skips her first 叮当铃铛
         sink(5, 29.0, 2.0, 1)                                                   // into the hole: 猛的!
         stutter(5, 39, 4, 0.25, 0.5); echo(6, 47, 0.5, 0.8)
         speak(8, 55, 0.7, 1, dirt: 1.2); gang(6, 9, 62.05, 0.95, 0.9)                     // band stops: 走你!
