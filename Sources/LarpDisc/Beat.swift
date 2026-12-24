@@ -1,8 +1,48 @@
+import Accelerate
 import Foundation
 
 struct Beat { var bpm: Double; var offset: Double }   // offset: seconds to the first beat, a kick rather than a snare
 
 enum BeatFinder {
+    /// How strongly the music pulses at every speed. Each frequency band counts by how much it changes, not how loud it is,
+    /// so a flattened modern master works as well as a quiet one.
+    private static func tempo(_ x: [Float]) -> Double? {
+        let half = min(x.count, Int(240 * sampleRate)) / 2, size = 1_024, hop = 256, bins = size / 2, rate = sampleRate / 2 / Double(hop), frames = (half - size) / hop
+        guard frames > 100, let fft = vDSP.FFT(log2n: 10, radix: .radix2, ofType: DSPSplitComplex.self) else { return nil }
+        let low = (0..<half).map { (x[$0 * 2] + x[$0 * 2 + 1]) / 2 }, window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: size, isHalfWindow: false)
+        var pulse = [Float](repeating: 0, count: frames), before = [Float](repeating: 0, count: bins), re = before, im = before, outRe = before, outIm = before
+        for f in 0..<frames {
+            let piece = vDSP.multiply(low[f * hop..<f * hop + size], window); var level = before
+            re.withUnsafeMutableBufferPointer { r in im.withUnsafeMutableBufferPointer { i in outRe.withUnsafeMutableBufferPointer { a in outIm.withUnsafeMutableBufferPointer { b in
+                for k in 0..<bins { r[k] = piece[2 * k]; i[k] = piece[2 * k + 1] }
+                var into = DSPSplitComplex(realp: a.baseAddress!, imagp: b.baseAddress!)
+                fft.forward(input: DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!), output: &into)
+                b[0] = 0
+                for k in 0..<bins { level[k] = log1p(0.4 * (a[k] * a[k] + b[k] * b[k]).squareRoot()) }
+            } } } }
+            if f > 0 { var sum: Float = 0; for k in 0..<bins { sum += max(0, level[k] - before[k]) }; pulse[f] = sum }
+            before = level
+        }
+        // Against its own surroundings, so a loud chorus doesn't outvote the rest.
+        var sums = [0.0]; for v in pulse { sums.append(sums.last! + Double(v)) }
+        let long = 1 << 19; var wave = [Float](repeating: 0, count: long)
+        for f in 0..<frames { let a = max(0, f - 32), b = min(frames, f + 32); wave[f] = (pulse[f] - Float((sums[b] - sums[a]) / Double(b - a))) * Float(0.5 - 0.5 * cos(2 * .pi * Double(f) / Double(frames))) }
+        guard let wide = vDSP.FFT(log2n: 19, radix: .radix2, ofType: DSPSplitComplex.self) else { return nil }
+        var r = [Float](repeating: 0, count: long / 2), i = r, a = r, b = r
+        for k in 0..<long / 2 { r[k] = wave[2 * k]; i[k] = wave[2 * k + 1] }
+        r.withUnsafeMutableBufferPointer { r in i.withUnsafeMutableBufferPointer { i in a.withUnsafeMutableBufferPointer { a in b.withUnsafeMutableBufferPointer { b in
+            var into = DSPSplitComplex(realp: a.baseAddress!, imagp: b.baseAddress!); wide.forward(input: DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!), output: &into)
+        } } } }
+        func strength(_ bpm: Double) -> Double { let p = bpm / 60 / rate * Double(long), k = Int(p), t = p - Double(k); func at(_ k: Int) -> Double { Double((a[k] * a[k] + b[k] * b[k]).squareRoot()) }; return at(k) + (at(k + 1) - at(k)) * t }
+        func score(_ v: Double) -> Double { strength(v) + strength(2 * v) + 0.6 * strength(4 * v) + 0.3 * strength(v / 2) }
+        let speeds = Array(stride(from: 70.0, to: 180, by: 0.01)), scores = speeds.map(score)
+        guard let top = speeds.indices.max(by: { scores[$0] * taste(speeds[$0]) < scores[$1] * taste(speeds[$1]) }) else { return nil }
+        // A beat towers over every other speed. Noise and speech have hills everywhere.
+        let usual = scores.sorted()[scores.count / 2]
+        return scores[top] > usual * 3 ? speeds[top] : nil
+    }
+    private static func taste(_ bpm: Double) -> Double { exp(-0.5 * pow(log2(bpm / 112) / 0.7, 2)) }      // settles half or double time
+
     /// Finds one steady tempo for the whole track. Nil for short or beatless sounds.
     static func find(_ x: [Float]) -> Beat? {
         guard Double(x.count) > 5 * sampleRate else { return nil }
@@ -35,31 +75,8 @@ enum BeatFinder {
         let snareMean = max(1e-9, snare.reduce(0, +) / Double(frames))
         for f in 0..<frames { onset[f] -= mean }
 
-        func strength(_ hz: Double, _ range: Range<Int>) -> Double {
-            let w = 2 * Double.pi * hz / rate, c = cos(w), s = sin(w)
-            var re = 0.0, im = 0.0, pr = 1.0, pi = 0.0
-            for f in range { re += onset[f] * pr; im += onset[f] * pi; (pr, pi) = (pr * c - pi * s, pr * s + pi * c) }
-            return (re * re + im * im).squareRoot() / Double(range.count) / mean
-        }
-        func score(_ bpm: Double, _ range: Range<Int>) -> Double {
-            let hz = bpm / 60
-            return strength(hz, range) + 0.7 * strength(2 * hz, range) + 0.5 * strength(4 * hz, range)
-        }
-        // Coarse pass over a minute from the middle, then refine over everything.
-        let window = min(frames, Int(60 * rate)), from = (frames - window) / 2
-        var best = (0.0, 0.0)
-        for bpm in stride(from: 70.0, to: 180, by: 0.2) {
-            let taste = exp(-0.5 * pow(log2(bpm / 112) / 0.7, 2))   // settles half or double time
-            let s = score(bpm, from..<from + window) * taste
-            if s > best.0 { best = (s, bpm) }
-        }
-        guard best.0 > 0.25 else { return nil }
-        let centre = best.1; best = (0, centre)
-        for bpm in stride(from: centre - 0.4, through: centre + 0.4, by: 0.01) {
-            let s = score(bpm, 0..<frames)
-            if s > best.0 { best = (s, bpm) }
-        }
-        let period = 60 / best.1 * rate
+        guard let bpm = tempo(x) else { return nil }
+        let period = 60 / bpm * rate
         var offset = (-Double.infinity, 0.0)
         for k in 0..<96 {
             let start = Double(k) / 96 * period
@@ -76,7 +93,7 @@ enum BeatFinder {
             // Count from the kick side, so snares fall on beats 2 and 4.
             if total > offset.0 { offset = (total, cracks[0] > cracks[1] * 1.3 ? start + period : start) }
         }
-        return Beat(bpm: best.1, offset: offset.1 / rate)
+        return Beat(bpm: bpm, offset: offset.1 / rate)
     }
 }
 

@@ -1,0 +1,23 @@
+{
+  "larpdisc": 1,
+  "name": "Carol",
+  "author": "LarpDisc",
+  "base": "hands",
+  // The plain look with an English Christmas set: one carol to mix with something heavier, and Santa on four pads.
+  "records": [
+    {
+      "name": "Carol of the Bells", "file": "sounds/carol.m4a", "bpm": 130, "first": 0, "loud": true,
+      "pads": [{ "name": "Bells", "at": 0 }, { "name": "Drop", "at": 59.0769 }, { "name": "Alone", "at": 88.6154 }, { "name": "Bigger", "at": 110.7692 }]
+    },
+    {
+      "name": "Santa Kit", "loud": true,
+      "pads": [
+        { "name": "Jingle", "file": "sounds/sleigh-bells.flac" },
+        { "name": "Bells", "file": "sounds/chime.flac" },
+        { "name": "Ho ho", "file": "sounds/ho-ho-ho.flac" },
+        { "name": "Larpmas", "file": "sounds/merry-larpmas.flac" }
+      ]
+    }
+  ],
+  "start": ["Carol of the Bells", "Santa Kit"]
+}

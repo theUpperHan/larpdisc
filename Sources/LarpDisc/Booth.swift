@@ -417,6 +417,48 @@ final class Booth: ObservableObject {
 
     func silence() { engine.mainMixerNode.outputVolume = 0 }
 
+    // MARK: The film
+
+    /// `--film folder`: plays a written set with two ghost hands and saves its sound to the folder. A window recorder does the picture.
+    /// Silent in the room.
+    func film(_ set: FilmSet, into folder: URL, done: @escaping () -> Void) {
+        silence()
+        guard let source, let beat = decks[0].view.sound?.beat else { return done() }
+        let format = source.outputFormat(forBus: 0), queue = DispatchQueue(label: "film"); var began = false
+        guard let file = try? AVAudioFile(forWriting: folder.appendingPathComponent("sound.wav"), settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16]) else { return done() }
+        source.installTap(onBus: 0, bufferSize: 1024, format: nil) { b, when in
+            queue.async {
+                if !began { began = true; try? "\(AVAudioTime.seconds(forHostTime: when.hostTime))".write(to: folder.appendingPathComponent("start.txt"), atomically: true, encoding: .utf8) }
+                try? file.write(from: b)
+            }
+        }
+        for d in decks { d.setSlip(true) }
+        follower = 1; set.ready(self, beat)
+        let t0 = ProcessInfo.processInfo.systemUptime + 0.6, spb = 60 / set.bpm; var last = [0.0, 0.0], active: [Int?] = [nil, nil], next = 0, over = false
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 0.004, repeats: true) { [weak self] timer in
+            guard let self, !over else { return }
+            let b = (ProcessInfo.processInfo.systemUptime - t0) / spb
+            while next < set.cues.count, set.cues[next].at <= b { set.cues[next].act(self); next += 1 }
+            set.mix(self, b)
+            for d in 0...1 {
+                let k = set.moves.firstIndex { $0.deck == d && b >= $0.from && b < $0.to }
+                if active[d] != k {
+                    active[d] = k; last[d] = 0
+                    if let k, let pad = set.moves[k].pad { self.pad(d, pad) }
+                    self.decks[d].setCut(k.map { set.moves[$0].cut } ?? .off); self.decks[d].hold(k != nil)
+                    if k == nil { self.touchLock.withLock { self.shown[d] = [] } }
+                }
+                guard let k else { continue }
+                let m = set.moves[k], now = m.place(b - m.from)
+                self.decks[d].move(seconds: now - last[d]); last[d] = now
+                let wave = min(0.34, max(-0.34, now)), x = Float((d == 0 ? 0.42 : 0.50) + wave * 0.7), y = Float(0.40 + wave + 0.02 * sin((b - m.from) * 2.3))
+                self.touchLock.withLock { self.shown[d] = [Finger(id: 1, x: x, y: y), Finger(id: 2, x: x + 0.12, y: y + 0.09)] }
+            }
+            guard b >= set.beats else { return }
+            over = true; timer.invalidate(); source.removeTap(onBus: 0); queue.async { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: done) }
+        }
+    }
+
     /// Ghost hands, for checking the app without touching anything.
     func demo(both: Bool = false, chop: Bool = false) {
         togglePlay(0)
