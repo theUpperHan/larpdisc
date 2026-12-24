@@ -38,7 +38,7 @@ final class Sound {
         let n = detail.count
         peaks = (0..<240).map { b in detail[min(n - 1, b * n / 240)..<min(n, max(b * n / 240 + 1, (b + 1) * n / 240))].max() ?? 0 }
         let loud = power.sorted()[min(n - 1, n * 9 / 10)]
-        trim = loud > 0.0001 ? min(3, max(hot ? 0.85 : 0.3, 0.26 / loud)) : 1       // some records are supposed to be too loud
+        trim = loud > 0.0001 ? min(4, max(hot ? 1 : 0.4, 0.42 / loud)) : 1       // some records are supposed to be too loud
 
         var hits: [(start: Double, end: Double)] = []
         if let given { hits = given } else if beat == nil, left.count < Int(20 * sampleRate) {

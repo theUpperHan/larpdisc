@@ -23,7 +23,7 @@ enum Moxing {
     }
 
     /// A clown's "ha", cut out and tuned, laughing Jingle Bells.
-    static func carol() -> Sound? {
+    static func carol(notes: Int = 11) -> Sound? {
         guard clown.count > Int(1.6 * sampleRate) else { return nil }
         // Pull the cleanest single laughs out of the recording and find out what note each one is.
         let span = Int(0.105 * sampleRate), window = 2_400
@@ -48,7 +48,7 @@ enum Moxing {
         guard !picks.isEmpty else { return nil }
         let eighth = 60.0 / 160 / 2 * 1.05
         var out: [Float] = []
-        for (n, note) in Jingle.melody.prefix(11).enumerated() {
+        for (n, note) in Jingle.melody.prefix(notes).enumerated() {
             let ha = picks[n % picks.count], target = Jingle.hz(Double(Jingle.semitones(note.step))), speed = target / ha.hz
             let slot = Int(note.length * eighth * sampleRate)
             // Long notes laugh twice, three times, as long as it takes.
@@ -68,18 +68,52 @@ enum Moxing {
     static func clownRun() -> Sound? { clown.isEmpty ? nil : Sound(name: "小丑", left: Array(play(clown, speed: 1.12).prefix(Int(2.4 * sampleRate)))) }
     static func ancestor() -> Sound? { old.isEmpty ? nil : Sound(name: "1897", left: old) }
 
-    /// The same voice, untouched, with a bass drop underneath.
-    static func subwoofer(_ name: String, _ voice: [Float]?) -> Sound? {
-        guard let voice, voice.count > 100 else { return nil }
-        let top = max(0.01, voice.map(abs).max() ?? 1), long = Int(0.75 * sampleRate)
-        let out: [Float] = (0..<max(voice.count, long)).map { i in
-            let t = Double(i) / sampleRate
-            // Falls from 95 Hz to 46. The faint octaves on top are for speakers that can't go there.
-            let turn: Double = 2 * .pi * (46 * t + 49 / 14 * (1 - exp(-t * 14)))
-            let boom: Double = sin(turn) + 0.30 * sin(turn * 2) + 0.16 * sin(turn * 3)
-            let shape: Double = min(1, t * 250) * exp(-t * 2.6) * min(1, max(0, (0.75 - t) * 12))
-            return (i < voice.count ? voice[i] / top * 0.62 : 0) + Float(boom * shape) * 0.58
+    // MARK: 疯狂鹿
+
+    /// The Mac's voice, a little deeper. Nothing is done to the words.
+    static func deerVoice(_ word: [Float]?) -> [Float] {
+        guard let word, word.count > 4_000 else { return [] }
+        let said = play(word, speed: 0.88), top = max(0.01, said.map(abs).max() ?? 1)
+        return said.map { $0 / top }
+    }
+
+    /// A man yelling 疯狂鹿. It's a person first: some grit in the throat, and an elk far behind him once he's done.
+    static func deer(_ word: [Float]?) -> [Float] {
+        let voice = deerVoice(word), elk = file("elk")
+        guard !voice.isEmpty else { return [] }
+        var out = [Float](repeating: 0, count: voice.count + Int(1.3 * sampleRate))
+        for i in voice.indices {
+            let rasp = Float(0.88 + 0.12 * sin(2 * .pi * 68 * Double(i) / sampleRate))
+            out[i] = tanh(voice[i] * 2.4) * rasp
         }
-        return Sound(name: name, left: out)
+        for (i, v) in play(elk, speed: 0.94).enumerated() {
+            let at = voice.count - 2_400 + i; guard at < out.count else { break }
+            out[at] += v * 0.20 * min(1, Float(i) / 6_000) * min(1, Float(out.count - at) / 24_000)
+        }
+        return out.map { max(-1, min(1, $0)) }
+    }
+
+    /// Turns a sound up to a set average loudness. A look-ahead limiter catches the peaks, so it gets louder, not dirtier.
+    static func louder(_ x: [Float], to target: Double) -> [Float] {
+        guard x.count > 480 else { return x }
+        var gain = Float(1)
+        func limited() -> [Float] {
+            let look = 144; var out = x, g = Float(1), need = [Float](repeating: 1, count: x.count + look)
+            for i in x.indices { let v = abs(x[i] * gain); if v > 0.96 { need[i] = 0.96 / v } }
+            for i in x.indices {
+                var low = Float(1); for j in stride(from: i, to: i + look, by: 4) { low = min(low, need[j]) }
+                g = low < g ? g + (low - g) * 0.06 : g + (low - g) * 0.0008
+                out[i] = max(-0.97, min(0.97, x[i] * gain * g))
+            }
+            return out
+        }
+        var out = x
+        for _ in 0..<5 {
+            out = limited()
+            let peak = out.map(abs).max() ?? 1, loud = out.filter { abs($0) > peak * 0.02 }, now = 10 * log10(Double(loud.reduce(0) { $0 + $1 * $1 }) / Double(max(1, loud.count)) + 1e-9)
+            if now > target - 0.4 { break }
+            gain *= Float(pow(10, min(9, target - now) / 20))
+        }
+        return out
     }
 }

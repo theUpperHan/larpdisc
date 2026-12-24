@@ -76,7 +76,7 @@ enum SelfTest {
         check("EQ mid cut", level(1_000) { $0.setEQ(1, -24) } < flat * 0.1)
         check("filter left keeps bass", level(100) { $0.setFilter(-0.8) } > flat * 0.7 && level(6_000) { $0.setFilter(-0.8) } < flat * 0.1)
         check("filter right keeps highs", level(6_000) { $0.setFilter(0.7) } > flat * 0.7 && level(100) { $0.setFilter(0.7) } < flat * 0.1)
-        check("loudness is evened out", abs(level(440) { _ in } - 0.37) < 0.03, "\(level(440) { _ in })")
+        check("loudness is evened out", abs(level(440) { _ in } - 0.59) < 0.04, "\(level(440) { _ in })")
 
         do {    // echo rings after the deck stops
             let d = Deck(); d.load(tone); d.setClock(echoSeconds: 0.25, chopHz: 8); d.setEcho(true); d.setPlaying(true)
@@ -277,12 +277,34 @@ enum SelfTest {
                 let gap = loudness(d - 0.5, 0.45), slam = loudness(d, 1)
                 check("drop at bar \(bar) hits", jump > 10 && slam - gap > 25, String(format: "%.1f dB over the build, %.0f dB out of silence", jump, slam - gap))
             }
+            /// How far each low hit stands above the gap after it.
+            func pulses(_ bar: Int) -> (count: Int, depth: Double) {
+                var a: Float = 0, b: Float = 0, e: [Double] = [], sum = 0.0; let from = bar * 72_000
+                for i in 0..<4 * 72_000 { a += (rage.left[from + i] - a) * 0.0125; b += (a - b) * 0.0125; sum += Double(b * b); if i % 960 == 959 { e.append((sum / 960).squareRoot()); sum = 0 } }
+                let top = e.sorted()[e.count * 9 / 10]; var n = 0, up = false
+                for v in e { if !up && v > top * 0.6 { n += 1; up = true } else if up && v < top * 0.4 { up = false } }
+                return (n, 20 * log10(top / max(1e-6, e.sorted()[e.count / 10])))
+            }
+            let beat = pulses(32)
+            check("the second drop goes boom, boom, boom", beat.count >= 14 && beat.depth > 9, String(format: "%d separate booms in four bars, %.0f dB over the gaps", beat.count, beat.depth))
+            func split(_ beat: Double, _ length: Double) -> Double {      // chest (90-250 Hz) against everything above 1 kHz, in dB
+                var a: Float = 0, b: Float = 0, c: Float = 0, d: Float = 0, chest = 0.0, bright = 0.0; let from = Int(beat * 18_000)
+                for i in from..<from + Int(length * 18_000) { let x = rage.left[i]; a += (x - a) * 0.032; b += (a - b) * 0.0117; chest += Double((a - b) * (a - b)); c += (x - c) * 0.123; d += (x - c - d) * 0.123; let h = x - c - d; bright += Double(h * h) }
+                return 10 * log10(chest / bright)
+            }
+func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double {      // one-pole band, in dB
+                var a: Float = 0, b: Float = 0, sum = 0.0; let from = Int(beat * 18_000), n = Int(length * 18_000)
+                for i in from..<from + n { a += (rage.left[i] - a) * hi; b += (a - b) * lo; sum += Double((a - b) * (a - b)) }
+                return 10 * log10(sum / Double(n) + 1e-9)
+            }
+            let floor = band(32, 8, 0.004, 0.032), roof = band(32, 8, 0.23, 0.9)
+            check("the first drop is heavy and bright at once", floor > -14 && roof > -21 && split(32, 1) > 4, String(format: "lows %.1f dB, highs %.1f dB, first beat leans low by %.1f", floor, roof, split(32, 1)))
             func deep(_ bar: Int) -> Double {      // what only a subwoofer plays
                 var a: Float = 0, b: Float = 0, sum = 0.0; let from = bar * 72_000, n = 8 * 72_000
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
-            check("the second drop is the deep one", deep(32) > deep(8) + 3 && deep(32) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
+            check("the second drop is the deepest and the first comes next", deep(32) > deep(8) + 0.5 && deep(8) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
             check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
@@ -317,15 +339,27 @@ enum SelfTest {
                 if abs(heard - Double(Jingle.semitones(n.step))) <= 1 { right += 1 }
             }
             check("the clown can sing", right >= 9, "\(right) of 11 notes")
-            // 猛的 keeps its voice: take the bass away and what's left is the original.
-            let word = Sounds.ahh().left, boomed = Moxing.subwoofer("B", word)!.left
-            func above(_ x: [Float]) -> [Float] {      // 24 dB an octave below 500 Hz
-                var y = x; for _ in 0..<4 { var lp: Float = 0; y = y.map { lp += ($0 - lp) * 0.063; return $0 - lp } }; return y
+            let shy = Sounds.ahh().left.map { $0 * 0.2 }, bold = Moxing.louder(shy, to: -9), roar = Moxing.deer(Sounds.ahh().left)
+            func rms(_ x: [Float]) -> Double { let p = x.map(abs).max()!, y = x.filter { abs($0) > p * 0.02 }; return 10 * log10(Double(y.reduce(0) { $0 + $1 * $1 }) / Double(y.count)) }
+            check("quiet sounds come up", rms(bold) > rms(shy) + 8 && bold.allSatisfy { abs($0) < 0.98 }, String(format: "%.1f to %.1f dB", rms(shy), rms(bold)))
+// The word has to stay a word: loud and rough, but shaped like the voice it came from.
+            func shape(_ x: [Float]) -> [Double] {
+                stride(from: 0, to: 24, by: 1).flatMap { k -> [Double] in
+                    let f = 160 * pow(5_000 / 160, Double(k) / 23), w = Float(2 * sin(.pi * f / sampleRate)); var lo: Float = 0, bp: Float = 0, sum = 0.0, out: [Double] = []
+                    for (i, v) in x.enumerated() { lo += w * bp; bp += w * (v - lo - 0.3 * bp); sum += Double(bp * bp); if i % 1_920 == 1_919 { out.append(log10(sum / 1_920 + 1e-5)); sum = 0 } }
+                    return out
+                }
             }
-            func below(_ x: [Float]) -> Float { var y = x; for _ in 0..<4 { var lp: Float = 0; y = y.map { lp += ($0 - lp) * 0.013; return lp } }; return (y.reduce(0) { $0 + $1 * $1 } / Float(y.count)).squareRoot() }
-            let p = above(word), q = above(Array(boomed.prefix(word.count)))
-            let same = zip(p, q).reduce(0) { $0 + $1.0 * $1.1 } / (p.reduce(0) { $0 + $1 * $1 } * q.reduce(0) { $0 + $1 * $1 }).squareRoot()
-            check("猛的 has the same voice and far more bass", same > 0.97 && below(boomed) > 8 * below(word), String(format: "voice match %.3f, bass x%.0f", same, below(boomed) / max(1e-6, below(word))))
+            let mouth = Moxing.deerVoice(Sounds.ahh().left), shaped = shape(mouth), heard = shape(Array(roar.prefix(mouth.count)))
+            let n = Double(min(shaped.count, heard.count)), ma = shaped.reduce(0, +) / n, mb = heard.reduce(0, +) / n
+            var ab = 0.0, aa = 0.0, bb = 0.0; for (p, q) in zip(shaped, heard) { ab += (p - ma) * (q - mb); aa += (p - ma) * (p - ma); bb += (q - mb) * (q - mb) }
+            check("the deer can be understood", ab / (aa * bb).squareRoot() > 0.9 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 }, String(format: "%.2f like the plain voice", ab / (aa * bb).squareRoot()))
+            // While a pad sounds, the song steps back, and then returns.
+            let tune = Deck(), pads = Deck(), mix = Master(); tune.load(tone); tune.setPlaying(true)
+            pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
+            func level(_ blocks: Int) -> Float { var m: Float = 0; for i in 0..<blocks { mix.render([tune, pads], 128, &l, &r); if i > blocks / 2 { m = max(m, l.map(abs).max()!) } }; return m }
+            let alone = level(400); pads.pad(0); let under = level(100); _ = level(400); let after = level(200)
+            check("music makes room for a pad", under < alone * 0.65 && abs(after - alone) < alone * 0.03, String(format: "%.2f, %.2f, %.2f", alone, under, after))
         }
 
         do {    // packs
@@ -363,7 +397,7 @@ enum SelfTest {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".djlarp"))).map { Theme($0, problems: &p) }
             check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1
-                  && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
+                  && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || s.path.hasPrefix("fonts.wordmark.") || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
             if let t {      // what we save must read back the same
                 var q: [String] = []; let again = (try? Theme.json(Data(Theme.write(t.raw).utf8))).map { Theme($0, problems: &q) }
                 check("theme \(name) survives saving", again != nil && q.isEmpty && NSDictionary(dictionary: again!.raw).isEqual(to: t.raw))

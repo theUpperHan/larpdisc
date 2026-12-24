@@ -116,9 +116,10 @@ enum Export {
             let n = Jingle.shouts.count
             save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage", stereo: true)
             save(Jingle.record(), "jingle-bap", stereo: true)
-            save(Moxing.subwoofer("猛的", said[7]?.left), "meng"); save(said[6], "zouni"); save(said[8], "all-the-way")
-            save(Moxing.carol(), "haha-carol"); save(Moxing.bag(), "laugh-bag"); save(Moxing.clownRun(), "clown"); save(Moxing.ancestor(), "laugh-1897")
-            save(Jingle.sleighBells(), "sleigh-bells"); save(Jingle.chime(), "chime"); save(said[n], "ho-ho-ho"); save(said[n + 1], "merry-larpmas")
+            func pad(_ x: [Float]?, _ name: String, _ loudness: Double = -10) { save(x.flatMap { $0.isEmpty ? nil : Sound(name: name, left: Moxing.louder($0, to: loudness), hits: []) }, name) }
+            pad(Moxing.deer(said[15]?.left), "deer", -8); pad(said[6]?.left, "zouni"); pad(said[8]?.left, "all-the-way")
+            pad(Moxing.carol(notes: 6)?.left, "haha-short"); pad(Moxing.carol()?.left, "haha-carol"); pad(Moxing.bag()?.left, "laugh-bag"); pad(Moxing.clownRun()?.left, "clown"); pad(Moxing.ancestor()?.left, "laugh-1897")
+            pad(Jingle.sleighBells().left, "sleigh-bells", -12); pad(Jingle.chime().left, "chime", -12); pad(said[n]?.left, "ho-ho-ho"); pad(said[n + 1]?.left, "merry-larpmas")
             exit(0)
         }
         RunLoop.main.run(); exit(1)
