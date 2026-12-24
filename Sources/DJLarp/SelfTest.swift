@@ -287,6 +287,12 @@ enum SelfTest {
             }
             let beat = pulses(32)
             check("the second drop goes boom, boom, boom", beat.count >= 14 && beat.depth > 9, String(format: "%d separate booms in four bars, %.0f dB over the gaps", beat.count, beat.depth))
+            func split(_ beat: Double, _ length: Double) -> Double {      // chest (90-250 Hz) against everything above 1 kHz, in dB
+                var a: Float = 0, b: Float = 0, c: Float = 0, d: Float = 0, chest = 0.0, bright = 0.0; let from = Int(beat * 18_000)
+                for i in from..<from + Int(length * 18_000) { let x = rage.left[i]; a += (x - a) * 0.032; b += (a - b) * 0.0117; chest += Double((a - b) * (a - b)); c += (x - c) * 0.123; d += (x - c - d) * 0.123; let h = x - c - d; bright += Double(h * h) }
+                return 10 * log10(chest / bright)
+            }
+            check("the first drop goes down before it goes up", split(32, 4) > split(40, 4) + 3, String(format: "%.1f dB of weight on landing, %.1f once it opens", split(32, 4), split(40, 4)))
             func deep(_ bar: Int) -> Double {      // what only a subwoofer plays
                 var a: Float = 0, b: Float = 0, sum = 0.0; let from = bar * 72_000, n = 8 * 72_000
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
