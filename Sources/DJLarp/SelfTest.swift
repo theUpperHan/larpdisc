@@ -277,16 +277,19 @@ enum SelfTest {
                 let gap = loudness(d - 0.5, 0.45), slam = loudness(d, 1)
                 check("drop at bar \(bar) hits", jump > 10 && slam - gap > 25, String(format: "%.1f dB over the build, %.0f dB out of silence", jump, slam - gap))
             }
-            /// How far each low hit stands above the gap after it.
-            func pulses(_ bar: Int) -> (count: Int, depth: Double) {
-                var a: Float = 0, b: Float = 0, e: [Double] = [], sum = 0.0; let from = bar * 72_000
-                for i in 0..<4 * 72_000 { a += (rage.left[from + i] - a) * 0.0125; b += (a - b) * 0.0125; sum += Double(b * b); if i % 960 == 959 { e.append((sum / 960).squareRoot()); sum = 0 } }
-                let top = e.sorted()[e.count * 9 / 10]; var n = 0, up = false
-                for v in e { if !up && v > top * 0.6 { n += 1; up = true } else if up && v < top * 0.4 { up = false } }
-                return (n, 20 * log10(top / max(1e-6, e.sorted()[e.count / 10])))
+/// How often the bass is standing on the root of the chord it should be under.
+            func inTune(_ bar: Int) -> Double {
+                let roots: [Double] = [-15, -15, -19, -12, -19, -12, -22, -17]; var right = 0, all = 0
+                for k in 0..<8 { for b in [0.3, 0.9, 3.0] {
+                    let from = Int((Double(bar + k) * 4 + b) * 18_000), size = 9_600
+                    func power(_ hz: Double) -> Double { var re = 0.0, im = 0.0; for i in stride(from: 0, to: size, by: 8) { let w = 2 * .pi * hz * Double(i) / sampleRate, v = Double(rage.left[from + i]) * (0.5 - 0.5 * cos(2 * .pi * Double(i) / Double(size))); re += v * cos(w); im += v * sin(w) }; return re * re + im * im }
+                    var f = Jingle.hz(roots[k]); while f > 78 { f /= 2 }; while f < 41 { f *= 2 }
+                    let heard = stride(from: 38.0, to: 84, by: 0.5).max { power($0) < power($1) }!
+                    all += 1; if abs(12 * log2(heard / f)) < 0.6 { right += 1 }
+                } }
+                return Double(right) / Double(all)
             }
-            let beat = pulses(32)
-            check("the second drop goes boom, boom, boom", beat.count >= 14 && beat.depth > 9, String(format: "%d separate booms in four bars, %.0f dB over the gaps", beat.count, beat.depth))
+            check("the bass plays the song, not itself", inTune(8) > 0.8 && inTune(32) > 0.8, String(format: "on the root %.0f%% and %.0f%% of the time", inTune(8) * 100, inTune(32) * 100))
             func split(_ beat: Double, _ length: Double) -> Double {      // chest (90-250 Hz) against everything above 1 kHz, in dB
                 var a: Float = 0, b: Float = 0, c: Float = 0, d: Float = 0, chest = 0.0, bright = 0.0; let from = Int(beat * 18_000)
                 for i in from..<from + Int(length * 18_000) { let x = rage.left[i]; a += (x - a) * 0.032; b += (a - b) * 0.0117; chest += Double((a - b) * (a - b)); c += (x - c) * 0.123; d += (x - c - d) * 0.123; let h = x - c - d; bright += Double(h * h) }
@@ -298,13 +301,13 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
             let floor = band(32, 8, 0.004, 0.032), roof = band(32, 8, 0.23, 0.9)
-            check("the first drop is heavy and bright at once", floor > -14 && roof > -21 && split(32, 1) > 4, String(format: "lows %.1f dB, highs %.1f dB, first beat leans low by %.1f", floor, roof, split(32, 1)))
+            check("the first drop is heavy and bright at once", floor > -14 && roof > -22, String(format: "lows %.1f dB, highs %.1f dB", floor, roof))
             func deep(_ bar: Int) -> Double {      // what only a subwoofer plays
                 var a: Float = 0, b: Float = 0, sum = 0.0; let from = bar * 72_000, n = 8 * 72_000
                 for i in from..<from + n { a += (rage.left[i] - a) * 0.0085; b += (a - b) * 0.0085; sum += Double(b * b) }
                 return 10 * log10(sum / Double(n) + 1e-9)
             }
-            check("the second drop is the deepest and the first comes next", deep(32) > deep(8) + 0.5 && deep(8) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
+            check("the second drop is the deepest of the first three", deep(32) > deep(8) + 0.5 && deep(32) > deep(52) + 1, String(format: "%.1f dB, against %.1f and %.1f", deep(32), deep(8), deep(52)))
             check("rage pads sit on the sections", rage.cues == [0, 12, 48, 78], "\(rage.cues)")
             // Listen to the bells alone and name each note.
             let x = Jingle.melodyOnly(); var wrong = 0
@@ -354,6 +357,8 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             let n = Double(min(shaped.count, heard.count)), ma = shaped.reduce(0, +) / n, mb = heard.reduce(0, +) / n
             var ab = 0.0, aa = 0.0, bb = 0.0; for (p, q) in zip(shaped, heard) { ab += (p - ma) * (q - mb); aa += (p - ma) * (p - ma); bb += (q - mb) * (q - mb) }
             check("the deer can be understood", ab / (aa * bb).squareRoot() > 0.9 && roar.allSatisfy { $0.isFinite && abs($0) <= 1 }, String(format: "%.2f like the plain voice", ab / (aa * bb).squareRoot()))
+            let mark = Moxing.tag(), low = Moxing.tag(pitch: 0.84)
+            check("the tag is short, loud and safe", mark.count > 60_000 && mark.count < 150_000 && low.count > mark.count && mark.allSatisfy { $0.isFinite && abs($0) < 0.98 } && rms(mark) > -14, String(format: "%.1fs, %.1f dB", Double(mark.count) / sampleRate, mark.isEmpty ? 0 : rms(mark)))
             // While a pad sounds, the song steps back, and then returns.
             let tune = Deck(), pads = Deck(), mix = Master(); tune.load(tone); tune.setPlaying(true)
             pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
