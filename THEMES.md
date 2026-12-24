@@ -129,10 +129,10 @@ Parts: `stage` `wordmark` `hint` `rank` `live` `closeupA` `closeupB` `overviewA`
 A pack is a folder ending in `.larpdiscpack`. Finder shows it as one file. Inside is a theme called `theme.larpdisc` and whatever sound files it uses:
 
 ```
-Christmas.larpdiscpack
+Mine.larpdiscpack
   theme.larpdisc
-  sounds/jingle-rage.m4a
-  sounds/meng.flac
+  sounds/song.flac
+  sounds/hey.wav
 ```
 
 The theme gets two more entries. `records` is what goes in the crate. `start` is what's on deck A and B when the pack goes on.

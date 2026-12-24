@@ -69,11 +69,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 
 Here the line is a string of lights. It hangs between the two arms and the song runs along it. Scratch, and each bulb burns as bright as the sound you made.
 
-In December LarpDisc starts in its Christmas pack: snow, two Jingle Bells remixes and a man yelling about a deer. **叮当铃铛** (jingle bells, as a phone would say it) runs three minutes and drops five times: rage, a wall of sub bass, four to the floor, Jersey club with the words 叮 and 当 singing the tune, then drum and bass. **2**, **3** and **4** jump to the first three. Press **N** and all of it is gone, sounds included.
-
-It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.larpdiscpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs and the elk are [CC0 or public domain](workshop/CREDITS.md).
-
-There's an English set too: open `packs/Carol.larpdiscpack` for a Carol of the Bells in A minor at 130. It has no drums for the first minute, so put something heavier on the other deck.
+It's the look you get in December. Press **N** to go back to the plain one.
 
 ## Themes
 
@@ -81,7 +77,9 @@ There are two: the default and Christmas. Press **N** to switch, or **⌘E** to 
 
 ## Your own music
 
-Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the name in the bottom corner to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
+LarpDisc comes with a few sounds it makes up on the spot and no songs. Bring your own: **Help > Import Your Music…** (**⌘O**) takes FLAC, WAV, MP3, M4A and AIFF, as many files as you like. The first two go on the records, the rest wait in the crate, where **5** and **6** flip through them. You can also drop a file straight onto a record.
+
+Only the first 15 minutes of a file load. Copy-protected files, such as Apple Music downloads, won't. Your files stay where they are and nothing is uploaded.
 
 Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my head)*.
 
@@ -96,4 +94,4 @@ Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my h
 
 ## License
 
-The code and the themes are [MIT](LICENSE). Our music and voices are [CC BY-NC 4.0](LICENSE-SOUNDS.md), and the name and icon stay ours.
+[MIT](LICENSE). The name and the icon aren't part of it: if you publish your own version, give it its own.

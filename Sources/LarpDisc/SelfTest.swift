@@ -340,6 +340,7 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             let flat = zip((0..<8).flatMap { _ in drums.left }, hiss).map { tanh($0 * 6 + $1 * 0.4) * 0.5 }
             check("a flattened master still has its beat", BeatFinder.find(flat).map { abs($0.bpm - 92.01) < 0.3 } ?? false, "\(BeatFinder.find(flat)?.bpm ?? 0)")
             check("hiss has no beat", BeatFinder.find(hiss) == nil)
+            if Moxing.recorded {      // only on a Mac that has our recordings
             // Does the clown hit the notes? Listen in the middle of each "ha".
             var right = 0, at = 0.0; let eighth = 60.0 / 160 / 2 * 1.05
             for n in Jingle.melody.prefix(11) {
@@ -354,10 +355,13 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 if abs(heard - Double(Jingle.semitones(n.step))) <= 1 { right += 1 }
             }
             check("the clown can sing", right >= 9, "\(right) of 11 notes")
-            let shy = Sounds.ahh().left.map { $0 * 0.2 }, bold = Moxing.louder(shy, to: -9), roar = Moxing.deer(Sounds.ahh().left)
+            }
+            let shy = Sounds.ahh().left.map { $0 * 0.2 }, bold = Moxing.louder(shy, to: -9)
             func rms(_ x: [Float]) -> Double { let p = x.map(abs).max()!, y = x.filter { abs($0) > p * 0.02 }; return 10 * log10(Double(y.reduce(0) { $0 + $1 * $1 }) / Double(y.count)) }
             check("quiet sounds come up", rms(bold) > rms(shy) + 8 && bold.allSatisfy { abs($0) < 0.98 }, String(format: "%.1f to %.1f dB", rms(shy), rms(bold)))
-// The word has to stay a word: loud and rough, but shaped like the voice it came from.
+            if Moxing.recorded {
+            let roar = Moxing.deer(Sounds.ahh().left)
+            // The word has to stay a word: loud and rough, but shaped like the voice it came from.
             func shape(_ x: [Float]) -> [Double] {
                 stride(from: 0, to: 24, by: 1).flatMap { k -> [Double] in
                     let f = 160 * pow(5_000 / 160, Double(k) / 23), w = Float(2 * sin(.pi * f / sampleRate)); var lo: Float = 0, bp: Float = 0, sum = 0.0, out: [Double] = []
@@ -377,6 +381,7 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             var same: Float = 0, all: Float = 1e-9; let turn = Int((sampleRate / 246.942).rounded())
             if held.count == 48_000 { for i in 9_600..<14_400 { same += held[i] * held[i + turn]; all += held[i] * held[i] } }
             check("the end of the tag can sing a B", held.count == 48_000 && held.allSatisfy { $0.isFinite && abs($0) <= 1 } && same / all > 0.8, String(format: "%.2f", same / all))
+            }
             // While a pad sounds, the song steps back, and then returns.
             let tune = Deck(), pads = Deck(), mix = Master(); tune.load(tone); tune.setPlaying(true)
             pads.load(Sounds.kit("K", [Sound(name: "S", left: [Float](repeating: 0, count: 24_000), hits: [])]))
@@ -407,32 +412,44 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             was.removePersistentDomain(forName: "larpdisc.test.old"); now.removePersistentDomain(forName: "larpdisc.test.new"); try? fm.removeItem(at: home)
         }
 
-        do {    // packs
-            let pack = ThemeStore.builtInFolder.appendingPathComponent("Christmas.larpdiscpack"), raw = (try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc")))) ?? [:]
+        do {    // packs, with one made on the spot
+            let fm = FileManager.default, pack = fm.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).larpdiscpack"); defer { try? fm.removeItem(at: pack) }
+            try? fm.createDirectory(at: pack.appendingPathComponent("sounds"), withIntermediateDirectories: true)
+            func write(_ x: [Float], _ name: String) { Export.one(x, to: pack.appendingPathComponent("sounds/" + name)) }
+            // Two seconds of nothing, then the drop.
+            var tune = [Float](repeating: 0, count: 480_000); for i in 96_000..<480_000 { tune[i] = Float(0.8 * sin(2 * .pi * 200 * Double(i) / 48_000 + 1)) }
+            write(tune, "song.m4a")
+            write(Sounds.ahh().left, "a.flac"); write(Sounds.stab().left, "b.wav")
+            let raw: [String: Any] = ["larpdisc": 1, "name": "Mine", "records": [
+                ["name": "Song", "file": "sounds/song.m4a", "bpm": 120, "first": 0, "loud": true, "pads": [["name": "Start", "at": 0], ["name": "Drop", "at": 2]]],
+                ["name": "Kit", "pads": [["name": "Ahh", "file": "sounds/a.flac"], ["name": "Stab", "file": "sounds/b.wav"]]]], "start": ["Song", "Kit"]]
+            try? JSONSerialization.data(withJSONObject: raw).write(to: pack.appendingPathComponent("theme.larpdisc"))
             let got = Pack.records(raw, in: pack), names = got.sounds.map(\.name)
-            check("the Christmas pack is whole", got.problems.isEmpty && got.sounds.count == 5 && got.start.allSatisfy(names.contains), got.problems.joined(separator: " ") + names.joined(separator: ", "))
-            let kits = got.sounds.filter { $0.beat == nil }
-            check("its kits have four named pads each", kits.count == 3 && kits.allSatisfy { $0.hits.count == 4 && $0.padNames.count == 4 && $0.oneShot })
-            if let song = got.sounds.first(where: { $0.name == got.start.first }) {
+            check("a pack brings its records", got.problems.isEmpty && names == ["Song", "Kit"] && got.start.allSatisfy(names.contains), got.problems.joined(separator: " "))
+            check("its kit has named pads", got.sounds.last.map { $0.hits.count == 2 && $0.padNames == ["AHH", "STAB"] && $0.oneShot && $0.beat == nil } ?? false, "\(got.sounds.last?.hits.count ?? 0) \(got.sounds.last?.padNames ?? []) \(got.sounds.last?.oneShot ?? false)")
+            if let song = got.sounds.first, song.left.count > 100_000 {
                 // Compressed audio can start late. The drop has to be exactly where the pad says.
                 let at = Int(song.cues[1] * sampleRate), early = song.left[(at - 4_000)..<(at - 200)].map(abs).max()!, late = song.left[at..<(at + 480)].map(abs).max()!
                 check("the drop lands on its pad", early < 0.03 && late > 0.4, String(format: "%.3f before, %.2f after", early, late))
             }
-            var bad = raw; bad["records"] = [["name": "Sneaky", "file": "../takeover.larpdisc"], ["name": "Gone", "file": "sounds/nope.flac"], ["name": "Abs", "file": "/etc/hosts"], ["name": "OK", "pads": [["name": "a", "file": "sounds/chime.flac"], ["name": "b", "file": "../../x"]]]]
+            var bad = raw; bad["records"] = [["name": "Sneaky", "file": "../takeover.larpdisc"], ["name": "Gone", "file": "sounds/nope.flac"], ["name": "Abs", "file": "/etc/hosts"], ["name": "OK", "pads": [["name": "a", "file": "sounds/a.flac"], ["name": "b", "file": "../../x"]]]]
             let sad = Pack.records(bad, in: pack)
             check("packs can't reach outside, and one bad file isn't fatal", sad.sounds.map(\.name) == ["OK"] && sad.sounds[0].hits.count == 1 && sad.problems.count == 4, "\(sad.problems)")
             let away = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).larpdiscpack")
             try? Pack.install(pack, to: away)
-            check("a pack installs complete", Pack.records((try? Theme.json(Data(contentsOf: away.appendingPathComponent("theme.larpdisc")))) ?? [:], in: away).sounds.count == 5)
+            check("a pack installs complete", Pack.records((try? Theme.json(Data(contentsOf: away.appendingPathComponent("theme.larpdisc")))) ?? [:], in: away).sounds.count == 2)
             try? FileManager.default.removeItem(at: away)
-            var p: [String] = []; let t = (try? ThemeStore.complete(pack.appendingPathComponent("theme.larpdisc"))).map { Theme($0, problems: &p) }
             let plain = ThemeStore.builtInThemes().allSatisfy { $0.body.family == "system" && $0.body.chinese.isEmpty && $0.body.width == "standard" }
             check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 13)
-            check("the Christmas theme is clean", t != nil && p.isEmpty, p.joined(separator: " "))
+            // Nothing we ship makes a sound of its own.
+            let shipped = (fm.enumerator(at: ThemeStore.builtInFolder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { !["larpdisc"].contains($0.pathExtension) }
+            check("the app ships no audio files", shipped.isEmpty, shipped.map(\.lastPathComponent).joined(separator: " "))
+            check("imported music finds a free deck", Booth.places(3, playing: [false, false]) == [0, 1, nil] && Booth.places(1, playing: [true, false]) == [1] && Booth.places(2, playing: [true, true]) == [nil, nil])
+            check("recent files: newest first, no doubles", Booth.remember("b", in: ["a", "b"]) == ["b", "a"] && Booth.remember("x", in: (0..<12).map(String.init)).count == 10)
         }
 
         // Themes
-        for name in ["hands", "takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
+        for name in ["hands", "Christmas", "takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".larpdisc"))).map { Theme($0, problems: &p) }
             check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1

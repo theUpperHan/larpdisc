@@ -21,7 +21,7 @@ struct LarpDiscApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 860)
-        .commands { ThemeMenu(themes: delegate.themes, booth: delegate.booth) }
+        .commands { ThemeMenu(themes: delegate.themes, booth: delegate.booth); MusicMenu(booth: delegate.booth) }
 
         Window("Theme", id: "theme") { ThemeEditor(themes: delegate.themes) }
             .defaultSize(width: 420, height: 760)
@@ -43,6 +43,23 @@ struct ThemeMenu: Commands {
             Button("Import…") { if let said = themes.choose() { booth.message = said } }
             Button("Edit…") { openWindow(id: "theme") }.keyboardShortcut("e")
             Button("Show themes folder") { themes.reveal() }
+        }
+    }
+}
+
+/// Help: LarpDisc comes without songs, so the first thing anyone needs is a way to put their own in.
+struct MusicMenu: Commands {
+    @ObservedObject var booth: Booth
+    var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button("Import Your Music…") { booth.importMusic() }.keyboardShortcut("o")
+            Button("Import to Left Deck…") { booth.pickFile(deck: 0) }
+            Button("Import to Right Deck…") { booth.pickFile(deck: 1) }
+            Menu("Recent") {
+                ForEach(booth.recent.filter { FileManager.default.fileExists(atPath: $0) }, id: \.self) { path in
+                    Button((path as NSString).lastPathComponent) { booth.bring([URL(fileURLWithPath: path)]) }
+                }
+            }.disabled(booth.recent.isEmpty)
         }
     }
 }
@@ -71,10 +88,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
     private func film(into folder: URL, _ args: [String]) {
         let mine = UserDefaults.standard.string(forKey: "theme"), jingle = args.contains("jingle"); themes.show(jingle ? "Christmas" : "hands")
         if let mine { UserDefaults.standard.set(mine, forKey: "theme") }
-        if !jingle {
-            let pack = URL(fileURLWithPath: "packs/Carol.larpdiscpack")
-            if let raw = try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc"))) { booth.use(pack: pack, raw) }
-        }
+        let pack = Workshop.folder.appendingPathComponent(jingle ? "packs/Jingle.larpdiscpack" : "packs/Carol.larpdiscpack")
+        guard let raw = try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc"))) else { print("No pack at", pack.path); exit(1) }
+        booth.use(pack: pack, raw)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [booth] in      // the records need a moment
             if !jingle, let song = args.last, let s = try? Sounds.load(URL(fileURLWithPath: song)) { booth.put(s, on: 1) }
             guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == "LarpDisc" }), let screen = w.screen?.visibleFrame else { exit(1) }
@@ -115,11 +131,17 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { booth.setLive(false) }
 }
 
-/// `--make-christmas folder`: builds the sound files for themes/Christmas.larpdiscpack. Run from the repo. The app itself never does this.
+/// Where our own recordings and packs live: on this Mac, never in the repo. Everything here works without them.
+enum Workshop {
+    static let folder = ProcessInfo.processInfo.environment["LARPDISC_WORKSHOP"].map { URL(fileURLWithPath: $0) }
+        ?? FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("LarpDisc/Private")
+}
+
+/// `--make-christmas folder`: builds the sound files for our Christmas pack. The app itself never does this.
 enum Export {
     /// `--film-sound folder jingle` or `--film-sound folder carol song.flac`: the mix, and each deck on its own.
     static func film(to folder: String, _ name: String, with song: String) -> Never {
-        let jingle = name == "jingle", pack = URL(fileURLWithPath: jingle ? "themes/Christmas.larpdiscpack" : "packs/Carol.larpdiscpack")
+        let jingle = name == "jingle", pack = Workshop.folder.appendingPathComponent(jingle ? "packs/Jingle.larpdiscpack" : "packs/Carol.larpdiscpack")
         guard let raw = try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc"))) else { exit(1) }
         let own = Pack.records(raw, in: pack).sounds, other = jingle ? own[1] : try! Sounds.load(URL(fileURLWithPath: song))
         for only in [nil, 0, 1] as [Int?] {
@@ -128,6 +150,14 @@ enum Export {
             write(l, r, to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(only.map { ["a", "b"][$0] } ?? "mix").wav"))
         }
         exit(0)
+    }
+    /// One channel to a file: .m4a, .flac or .wav, going by its name.
+    static func one(_ x: [Float], to url: URL) {
+        let kind = ["m4a": kAudioFormatMPEG4AAC, "flac": kAudioFormatFLAC][url.pathExtension] ?? kAudioFormatLinearPCM
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!, buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(x.count))!
+        buffer.frameLength = buffer.frameCapacity
+        x.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: x.count) }
+        try? AVAudioFile(forWriting: url, settings: [AVFormatIDKey: kind, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1]).write(from: buffer)
     }
     private static func write(_ l: [Float], _ r: [Float], to url: URL) {
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!, buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(l.count))!
