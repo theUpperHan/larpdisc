@@ -194,15 +194,19 @@ enum Jingle {
         // MARK: The builds. Thin, narrow, no low end, and they keep promising.
         func bell(_ beat: Double, _ f: Double, _ hold: Double, _ g: Float) {
             add(&softL, &softR, beat, min(0.8, hold + 0.3), g, g) { t in
-                let w: Double = 2 * .pi * f * 2 * t
-                return Float((sin(w) + 0.4 * sin(w * 2.76) * exp(-t * 6)) * exp(-t * 5) * min(1, t * 700))
+                // Struck metal: many partials that don't line up, and the high ones die first. One pure tone that rings on is a whistle.
+                let w: Double = 2 * .pi * f * t
+                let low: Double = 0.62 * sin(w) * exp(-t * 7) + 0.50 * sin(w * 2.003) * exp(-t * 9)
+                let high: Double = 0.42 * sin(w * 3.01) * exp(-t * 11) + 0.34 * sin(w * 4.17) * exp(-t * 14) + 0.30 * sin(w * 5.43) * exp(-t * 17)
+                let strike: Double = 0.22 * (sin(w * 8.9) + sin(w * 11.3)) * exp(-t * 38)
+                return Float((low + high + strike) * min(1, t * 1_500))
             }
         }
         for (from, length, late) in [(0.0, 29.0, 0.0), (96, 30, 0), (192, 13, 16)] {
             for n in tune where n.at < length {
                 let f = hz(Double(semitones(n.step))), hold = n.length * spb, rise = (n.at + late) / 32
                 bell(from + n.at, f, hold, 0.30)
-                var low = 0.0; let open = 0.02 + 0.3 * rise * rise
+                var low = 0.0; let open = 0.09 + 0.25 * rise * rise
                 add(&softL, &softR, from + n.at, hold, 0.10, 0.10) { t in
                     let x = saw(f * t) + saw(f * 1.006 * t); low += (x - low) * open
                     return Float(low * edge(t, hold, 300, 100))
