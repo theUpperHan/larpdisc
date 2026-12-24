@@ -44,7 +44,7 @@ enum SelfTest {
         for path in CommandLine.arguments.dropFirst().filter({ !$0.hasPrefix("--") }) {
             let s = try? Sounds.load(URL(fileURLWithPath: path))
             check("loads \((path as NSString).lastPathComponent)", (s?.peaks.max() ?? 0) > 0.01,
-                  String(format: "%.2fs", Double(s?.left.count ?? 0) / sampleRate))
+                  String(format: "%.2fs  %.2f BPM, first beat %.3f", s?.seconds ?? 0, s?.beat?.bpm ?? 0, s?.beat?.offset ?? 0))
         }
         func pads(_ builtIn: Bool...) -> [Bool] {
             Trackpads.choose(builtIn.enumerated().map {
@@ -97,7 +97,12 @@ enum SelfTest {
             d.setSlip(true); let before = d.view.position
             d.hold(true); go(1) { d.move(seconds: -block) }; d.hold(false); go(0.02)
             check("slip returns to where it would be", abs(d.view.position - before - 1.02) < 0.02, "\(d.view.position - before)")
-            d.pad(2); go(0.1); check("pad jumps", abs(d.view.position - d.view.pads[2]! - 0.1) < 0.02)
+            d.pad(2); go(0.1); let late = d.view.position - d.view.pads[2]! - 0.1
+            check("pad jumps, within half a beat", abs(late) <= 30.0 / 92 + 0.02, "\(late)")
+            let phase = { (t: Double) in (t * 92 / 60).truncatingRemainder(dividingBy: 1) }
+            let was = d.view.position; d.pad(0); go(0.2)
+            var slip = phase(d.view.position) - phase(was + 0.2); slip -= slip.rounded()
+            check("pads stay in the groove", abs(slip) < 0.02, "\(slip) beats")
         }
         do {    // a record of separate sounds behaves like a sampler
             let gap = [Float](repeating: 0, count: 9_600), a = Sounds.ahh().left
@@ -161,8 +166,25 @@ enum SelfTest {
         both(1.3); b.setPlaying(true); Sync.tick(leader: a, follower: b, jump: true); both(6)
         let gap = Sync.plan(leader: a.view, follower: b.view)!.behind
         check("sync locks the beats", abs(gap) < 0.01 && abs(b.view.tempo - 124 / 98.5) < 0.005, String(format: "%.1f ms apart, tempo %.3f", gap * 1000, b.view.tempo))
-        b.hold(true); both(0.4); b.hold(false); both(9)
-        check("sync recovers after a scratch", abs(Sync.plan(leader: a.view, follower: b.view)!.behind) < 0.01)
+        b.hold(true); both(0.4); b.hold(false); both(0.5)
+        check("half a second after a scratch it's back in sync", abs(Sync.plan(leader: a.view, follower: b.view)!.behind) < 0.01)
+        do {    // the real thing: boom bap against house, started at a random moment
+            let kits = Sounds.builtIns(), x = Deck(), y = Deck(), z = Booth()
+            x.load(kits[1]); y.load(kits[0]); x.setPlaying(true)
+            func mix(_ s: Double) { for i in 0..<Int(s * sampleRate / 128) { master.render([x, y], 128, &l, &r); if i % 12 == 0 { Sync.tick(leader: x, follower: y) } } }
+            mix(1.77); y.setPlaying(true); Sync.tick(leader: x, follower: y, jump: true); mix(12)
+            let pair = { (v: Deck.View, bpm: Double) in (v.position * bpm / 60).truncatingRemainder(dividingBy: 2) }
+            var off = pair(x.view, 122) - pair(y.view, 92); off -= (off / 2).rounded() * 2
+            check("kick meets kick, snare meets snare", abs(off) < 0.03, "\(off) beats")
+            y.setLoop(beats: 1); let loop = y.view.loop!; mix(4)
+            check("sync respects a one-beat loop", y.view.position >= loop.start - 0.05 && y.view.position <= loop.start + loop.length + 0.05)
+
+            z.put(kits[0], on: 0); z.put(kits[1], on: 1)
+            z.togglePlay(1); z.togglePlay(0)
+            check("the newcomer follows", z.follower == 0 && abs(z.decks[0].view.tempo - 122.0 / 92) < 0.001)
+            z.setTempo(0, z.decks[0].view.tempo * 0.9)
+            check("synced tempos move together", abs(z.decks[1].view.tempo - 0.9) < 0.001 && abs(z.decks[0].view.tempo * 92 - 0.9 * 122) < 0.1)
+        }
 
         // Hands
         func play(_ steps: [(Int, Float)]) -> [Hand.Move] {   // fingers down, x position; 10 ms apart
@@ -178,7 +200,20 @@ enum SelfTest {
         check("one-finger tap plays", still(1) == [.tap(1)])
         check("three-finger tap cues", still(3).last == .tap(3))
         check("two-finger tap does nothing", !still(2).contains { if case .tap = $0 { return true }; return false })
-        check("one finger can't scratch", play([(1, 0.2), (1, 0.5), (0, 0)]).isEmpty)
+        let slide = play([(1, 0.2), (1, 0.425), (0, 0)])
+        check("one-finger slide filters, then lets go", slide.count == 2 && slide.last == .sweep(0) && { if case .sweep(let v) = slide[0] { return abs(v - 0.5) < 0.01 }; return false }())
+        check("one finger can't scratch", drags(slide) == 0 && !slide.contains(.hold(true)))
+        let kits = Sounds.builtIns()
+        check("scratch kit fills the pads", kits[2].cues.count == 4, "\(kits[2].hits.count) hits")
+        check("house is a clean loop", BeatFinder.find(kits[1].left).map { abs($0.bpm - 122) < 0.1 } ?? false)
+        for (i, bpm) in [(0, 92.0), (1, 122.0)] {      // offsets: both really start on the beat
+            let long = (0..<4).flatMap { _ in kits[i].left }
+            let b = BeatFinder.find(long) ?? Beat(bpm: 1, offset: 0), period = 60 / bpm
+            var late = b.offset; late -= (late / period).rounded() * period
+            check("finds the beat of \(kits[i].name)", abs(b.bpm - bpm) < 0.1 && abs(late) < 0.03, String(format: "%.2f BPM, off by %.0f ms", b.bpm, late * 1000))
+        }
+        check("sharp fader stays open in the middle", Booth.levels(0.1, sharp: true) == (1, 1) && Booth.levels(0, sharp: true).b == 0)
+        check("smooth fader blends", Booth.levels(0.25, sharp: false) == (1, 0.5))
         let scratch = play([(1, 0.2), (2, 0.2), (2, 0.3), (1, 0.4), (0, 0)])
         check("two fingers scratch", scratch.contains(.hold(true)) && scratch.last == .hold(false) && abs(drags(scratch) - 20) < 0.01)
         check("four fingers are ignored", play([(4, 0.2), (4, 0.6), (2, 0.8), (0, 0)]).isEmpty)

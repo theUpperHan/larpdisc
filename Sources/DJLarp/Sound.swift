@@ -6,22 +6,25 @@ let sampleRate = 48_000.0
 final class Sound {
     let name: String
     let left: [Float], right: [Float]
-    let beat: Beat?
+    private(set) var beat: Beat?       // changed on the main thread only
     let peaks: [Float]                 // whole track, 240 steps
     let detail: [Float]                // Sound.detailRate steps a second, for the close-up
     let trim: Float                    // evens out loud and quiet tracks
     let hits: [(start: Double, end: Double)]   // separate sounds on a beatless record
+    let padNames: [String]             // what each pad plays, when it's a kit
     let cues: [Double]                 // where the pads start out
     static let detailRate = 150.0
     var seconds: Double { Double(left.count) / sampleRate }
     /// Short records without a beat play once and stop, like a sampler pad.
-    var oneShot: Bool { beat == nil && seconds < 20 }
+    let oneShot: Bool
 
-    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil) {
+    init(name: String, left: [Float], right: [Float]? = nil, beat known: Beat? = nil, padNames: [String] = []) {
+        self.padNames = padNames
         let right = right ?? left
         self.name = name; self.left = left; self.right = right
         let beat = known ?? BeatFinder.find(left)
         self.beat = beat
+        oneShot = beat == nil && Double(left.count) < 20 * sampleRate
         let step = Int(sampleRate / Sound.detailRate)
         var detail: [Float] = [], power: [Float] = []
         for from in stride(from: 0, to: left.count, by: step) {
@@ -53,12 +56,19 @@ final class Sound {
         self.hits = hits
         if let beat {
             // Four spots spread over the track, each on a phrase.
-            let beats = max(4, Int(((Double(left.count) / sampleRate - beat.offset) * beat.bpm / 60).rounded(.down)))
+            let beats = max(4, Int(((Double(left.count) / sampleRate - beat.offset) * beat.bpm / 60 + 0.01).rounded(.down)))
             let phrase = beats >= 128 ? 32 : beats >= 64 ? 16 : beats >= 16 ? 4 : 1
             cues = (0..<4).map { beat.offset + Double($0 * beats / 4 / phrase * phrase) * 60 / beat.bpm }
         } else {
             cues = hits.isEmpty ? [0] : hits.prefix(4).map(\.start)
         }
+    }
+
+    /// For the times the beat finder gets it wrong.
+    func fixBeat(shift: Double = 0, scale: Double = 1) {
+        guard var b = beat else { return }
+        b.offset = (b.offset + shift * 60 / b.bpm).truncatingRemainder(dividingBy: 120 / b.bpm / scale)
+        b.bpm *= scale; beat = b
     }
 
     /// The spoken or played hit that starts at this moment ends here.

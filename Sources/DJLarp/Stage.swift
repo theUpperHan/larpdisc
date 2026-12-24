@@ -1,14 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private let paper = Color(red: 0.95, green: 0.92, blue: 0.85)
-private let ink = Color(red: 0.09, green: 0.08, blue: 0.08)
-private let red = Color(red: 0.91, green: 0.24, blue: 0.13)
-private let blue = Color(red: 0.12, green: 0.27, blue: 0.82)
-
-private func poster(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed) }
-private func small(_ size: CGFloat) -> Font { .system(size: size, weight: .bold).width(.condensed) }
-
 enum Rank {
     static let all: [(Int, String)] = [
         (0, "HAS A SPOTIFY PLAYLIST"), (12, "OWNS ONE SLIPMAT"), (40, "OPENED FOR A FRIEND"),
@@ -20,19 +12,26 @@ enum Rank {
 struct Stage: View {
     @ObservedObject var booth: Booth
     var body: some View {
-        TimelineView(.animation) { time in
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) { time in
             // Read outside GeometryReader: SwiftUI skips its closure when the captures look unchanged.
             let decks = booth.decks.map(\.view)
             GeometryReader { g in
-                let size = min(g.size.width * 0.43, g.size.height * 0.5)
+                let column = (g.size.width - 56 - 220 - 48) / 2
+                let record = min(column, g.size.height - 478)
                 VStack(spacing: 0) {
-                    header(decks[0].reversals + decks[1].reversals)
-                    Spacer(minLength: 8)
-                    HStack(spacing: g.size.width * 0.04) {
-                        DeckView(booth: booth, index: 0, now: time.date, view: decks[0], color: red, size: size)
-                        DeckView(booth: booth, index: 1, now: time.date, view: decks[1], color: blue, size: size)
+                    header(decks[0].reversals + decks[1].reversals, time.date)
+                    VStack(spacing: 4) {
+                        CloseUp(view: decks[0], color: red, now: time.date)
+                        CloseUp(view: decks[1], color: blue, now: time.date)
                     }
-                    Spacer(minLength: 8)
+                    .frame(height: 92).padding(.top, 10)
+                    Spacer(minLength: 10)
+                    HStack(alignment: .bottom, spacing: 24) {
+                        DeckView(booth: booth, index: 0, now: time.date, view: decks[0], color: red, size: record).frame(width: column)
+                        Mixer(booth: booth, decks: decks, now: time.date).frame(width: 220)
+                        DeckView(booth: booth, index: 1, now: time.date, view: decks[1], color: blue, size: record).frame(width: column)
+                    }
+                    Spacer(minLength: 10)
                     footer
                 }
                 .padding(28)
@@ -44,47 +43,51 @@ struct Stage: View {
         .allowsHitTesting(!booth.live)
     }
 
-    private func header(_ scratches: Int) -> some View {
+    private func header(_ scratches: Int, _ now: Date) -> some View {
         let rank = Rank.current(scratches)
-        return HStack(alignment: .top) {
-            Text("DJ LARP").font(poster(76)).padding(.vertical, -10)
+        return HStack(alignment: .center) {
+            Text("DJ LARP").font(poster(60)).padding(.vertical, -10)
+            if let since = booth.recordingSince {
+                let s = Int(now.timeIntervalSince(since))
+                Text(String(format: "REC %d:%02d", s / 60, s % 60)).font(poster(24)).monospacedDigit()
+                    .padding(.horizontal, 10).padding(.vertical, 2).foregroundStyle(paper).background(red).padding(.leading, 12)
+            }
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
-                Text(Rank.all[rank].1).font(poster(30))
+                Text(Rank.all[rank].1).font(poster(26))
                 HStack(spacing: 4) {
+                    Text("\(scratches) scratches").font(small(13)).monospacedDigit().padding(.trailing, 6)
                     ForEach(0..<Rank.all.count, id: \.self) { i in
-                        Rectangle().fill(i <= rank ? red : ink.opacity(0.15)).frame(width: 30, height: 8)
+                        Rectangle().fill(i <= rank ? red : ink.opacity(0.15)).frame(width: 26, height: 7)
                     }
                 }
-                Text("\(scratches) scratches").font(small(14)).monospacedDigit()
             }
         }
+        .frame(height: 52)
     }
 
     private var footer: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                Text("A  \(Int((min(1, (1 - booth.fader) * 2) * 100).rounded()))%").foregroundStyle(red).lineLimit(1).fixedSize().frame(width: 110, alignment: .trailing)
-                VStack(spacing: 2) {
-                    Slide(value: booth.fader, color: ink) { booth.fader = $0 } reset: { booth.fader = 0.5 }
-                        .frame(width: 340, height: 30)
-                    Text("CROSSFADER  ← →   ↓ CENTRE").font(small(12)).foregroundStyle(ink.opacity(0.65))
-                }
-                Text("B  \(Int((min(1, booth.fader * 2) * 100).rounded()))%").foregroundStyle(blue).lineLimit(1).fixedSize().frame(width: 110, alignment: .leading)
+        HStack(spacing: 14) {
+            Button { booth.setLive(true) } label: {
+                Text(booth.live ? "LIVE. ESC TO STOP" : "PRESS RETURN TO GO LIVE")
+                    .font(poster(24)).padding(.horizontal, 16).padding(.vertical, 5)
+                    .foregroundStyle(paper).background(booth.live ? red : ink)
             }
-            .font(poster(26)).monospacedDigit()
-            HStack {
-                Button { booth.setLive(true) } label: {
-                    Text(booth.live ? "LIVE. ESC TO STOP" : "PRESS RETURN TO GO LIVE")
-                        .font(poster(24)).padding(.horizontal, 16).padding(.vertical, 5)
-                        .foregroundStyle(paper).background(booth.live ? red : ink)
-                }
-                .buttonStyle(.plain)
+            .buttonStyle(.plain)
+            if booth.live, booth.lesson < Booth.lessons.count {
+                Text("\(booth.lesson + 1)/\(Booth.lessons.count)").font(small(16)).foregroundStyle(red)
+                Text(Booth.lessons[booth.lesson]).font(poster(26))
+                Spacer()
+            } else {
                 Text(booth.message ?? padText).font(small(14))
                 Spacer()
-                Text("1 finger tap: play    2 fingers: scratch    3 finger tap: cue    |    Z, / cut    1–0 records    S swap").font(small(14))
+                Text("1 finger: tap to play, slide to filter     2 fingers: scratch     3 finger tap: cue     S swap sides").font(small(13))
+                if booth.lesson > 0, !booth.live {
+                    Button("Teach me again") { booth.lesson = 0 }.buttonStyle(.plain).font(small(13)).underline()
+                }
             }
         }
+        .frame(height: 38)
     }
 
     private var padText: String {
@@ -92,6 +95,43 @@ struct Stage: View {
         case 0: "No trackpad found"
         case 1: "1 trackpad: left half, right half"
         default: "2 trackpads. Unreasonable. Perfect."
+        }
+    }
+}
+
+struct Mixer: View {
+    @ObservedObject var booth: Booth
+    let decks: [Deck.View], now: Date
+    var body: some View {
+        VStack(spacing: 8) {
+            Key(title: booth.follower == nil ? "AUTO SYNC OFF" : "AUTO SYNC ON", hint: "B", on: booth.follower != nil, size: 16) { booth.toggleAutoSync() }
+            Text(booth.syncStatus).font(small(12)).monospacedDigit().padding(.bottom, 4)
+            HStack(spacing: 34) { strip(0, red); strip(1, blue) }
+            HStack(spacing: 6) {
+                Key(title: booth.sharp ? "SHARP" : "SMOOTH", hint: "V", on: booth.sharp, color: ink, size: 16) { booth.sharp.toggle() }
+                Key(title: booth.recordingSince == nil ? "REC" : "STOP", hint: "⌘R", on: booth.recordingSince != nil, size: 16) { booth.toggleRecording() }
+            }
+            let level = Booth.levels(booth.fader, sharp: booth.sharp)
+            HStack {
+                Text("A \(Int((level.a * 100).rounded()))%").foregroundStyle(red)
+                Spacer()
+                Text("B \(Int((level.b * 100).rounded()))%").foregroundStyle(blue)
+            }.font(poster(22)).monospacedDigit()
+            Slide(value: booth.fader, color: ink) { booth.fader = $0 } reset: { booth.fader = 0.5 }.frame(height: 30)
+            Text("CROSSFADER  ← →   ↓ CENTRE").font(small(11))
+        }
+    }
+
+    private func strip(_ i: Int, _ color: Color) -> some View {
+        let d = booth.decks[i]
+        return VStack(spacing: 5) {
+            // Down is a full kill, up is a gentle +6 dB.
+            ForEach([(2, "HIGH"), (1, "MID"), (0, "LOW")], id: \.0) { band, name in
+                Knob(title: name, value: decks[i].eq[band] < 0 ? decks[i].eq[band] / 36 : decks[i].eq[band] / 6, color: color) {
+                    d.setEQ(band, $0 < 0 ? $0 * 36 : $0 * 6)
+                }
+            }
+            Knob(title: "FILTER", value: decks[i].filter, color: color) { d.setFilter(abs($0) < 0.05 ? 0 : $0) }
         }
     }
 }
@@ -105,8 +145,11 @@ struct DeckView: View {
     let size: CGFloat
     @State private var dropping = false
 
+    private func hint(_ a: String, _ b: String) -> String { index == 0 ? a : b }
+
     var body: some View {
-        VStack(spacing: 8) {
+        let deck = booth.decks[index]
+        VStack(spacing: 7) {
             record.frame(width: size, height: size)
                 .scaleEffect(dropping ? 1.04 : 1)
                 .onDrop(of: [.fileURL], isTargeted: $dropping) { items in
@@ -116,48 +159,66 @@ struct DeckView: View {
                     }
                     return true
                 }
-            wave.frame(height: 34)
+            wave.frame(height: 26)
             HStack {
                 Menu {
                     ForEach(Array(booth.crate.enumerated()), id: \.offset) { _, s in
-                        Button(s.name) { booth.decks[index].load(s) }
+                        Button(s.name) { booth.put(s, on: index) }
                     }
                     Divider()
                     Button("Choose a file…") { booth.pickFile(deck: index) }
+                    if let s = view.sound, s.beat != nil {
+                        Divider()
+                        Button("Beat is off: shift half a beat") { s.fixBeat(shift: 0.5) }
+                        Button("BPM is half: double it") { s.fixBeat(scale: 2) }
+                        Button("BPM is double: halve it") { s.fixBeat(scale: 0.5) }
+                    }
                 } label: { Text(view.sound?.name ?? "EMPTY").font(small(16)).lineLimit(1) }
                 .menuStyle(.button).buttonStyle(.plain)
+                Text(hint("5 NEXT", "6 NEXT")).font(small(11)).opacity(0.65)
                 Spacer()
                 Text(view.sound?.beat.map { String(format: "%.1f BPM", $0.bpm * view.tempo) } ?? "NO BEAT")
                     .font(poster(22)).monospacedDigit()
             }
-            HStack(spacing: 6) {
-                key(view.playing ? "PAUSE" : "PLAY", index == 0 ? "Q" : "P", on: view.playing, width: 84) { booth.togglePlay(index) }
-                key("CUE", index == 0 ? "W" : "O", on: false, width: 62) { booth.decks[index].goToCue() }
-                    .contextMenu { Button("Set cue here") { booth.decks[index].setCue() } }
-                key("SYNC", index == 0 ? "E" : "I", on: synced, width: 68) { booth.toggleSync(index) }
+            HStack(spacing: 5) {
+                Key(title: view.playing ? "PAUSE" : "PLAY", hint: hint("Q", "P"), on: view.playing, color: color, size: 20) { booth.togglePlay(index) }
+                Key(title: "CUE", hint: hint("W", "O"), size: 20) { deck.goToCue() }
+                    .contextMenu { Button("Set cue here") { deck.setCue() } }
+                Key(title: "SYNC", hint: hint("E", "I"), on: synced, color: color, size: 20) { booth.toggleSync(index) }
                 Slide(value: (view.tempo - 0.7) / 0.6, color: color) { booth.setTempo(index, 0.7 + $0 * 0.6) } reset: { booth.setTempo(index, 1) }
-                    .frame(height: 30).padding(.leading, 6)
+                    .frame(width: 92, height: 30)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(String(format: "%+.1f%%", (view.tempo - 1) * 100)).font(small(14)).monospacedDigit()
-                    Text(index == 0 ? "TEMPO  R F" : "TEMPO  U J").font(small(10)).foregroundStyle(ink.opacity(0.65))
-                }.frame(width: 58, alignment: .trailing)
+                    Text(String(format: "%+.1f%%", (view.tempo - 1) * 100)).font(small(13)).monospacedDigit()
+                    Text(hint("TEMPO R F", "TEMPO U J")).font(small(10))
+                }.fixedSize().frame(width: 52, alignment: .trailing)
+            }
+            HStack(spacing: 5) {
+                ForEach(0..<4, id: \.self) { i in
+                    let set = view.pads[i] != nil
+                    Key(title: name(i), hint: index == 0 ? "\(i + 1)" : ["7", "8", "9", "0"][i], on: set, color: color) { booth.pad(index, i) }
+                        .contextMenu { Button("Clear") { deck.clearPad(i) } }
+                }
+            }
+            HStack(spacing: 5) {
+                HStack(spacing: 1) {
+                    Key(title: "−", size: 16) { booth.resizeLoop(index, by: 0.5) }.frame(width: 22)
+                    Key(title: "LOOP \(beats(booth.loopBeats[index]))", hint: hint("D", "K"), on: view.loop != nil, color: color, size: 16) { booth.toggleLoop(index) }
+                    Key(title: "+", size: 16) { booth.resizeLoop(index, by: 2) }.frame(width: 22)
+                }.frame(minWidth: 122)
+                Key(title: "SLIP", hint: hint("T", "Y"), on: view.slip, color: color, size: 16) { deck.setSlip(!view.slip) }
+                Key(title: view.cut == .off ? "CUT" : view.cut.name, hint: hint("X", "."), on: view.cut != .off, color: color, size: 16) { booth.nextCut(index) }
+                KeyFace(title: "ECHO", hint: hint("C", "M"), on: view.echo, color: color, size: 16)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in deck.setEcho(true) }.onEnded { _ in deck.setEcho(false) })
             }
         }
-        .frame(width: max(size, 400))
     }
 
+    private func name(_ i: Int) -> String {
+        guard let at = view.pads[i], let s = view.sound else { return "SET" }
+        return i < s.padNames.count && abs(s.cues[i] - at) < 0.001 ? s.padNames[i] : "PAD"
+    }
+    private func beats(_ b: Double) -> String { b == 0.25 ? "¼" : b == 0.5 ? "½" : "\(Int(b))" }
     private var synced: Bool { booth.follower == index && booth.decks.allSatisfy { $0.view.sound?.beat != nil } }
-
-    private func key(_ title: String, _ hint: String, on: Bool, width: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Text(title).font(poster(20))
-                Text(hint).font(small(12)).opacity(0.7)
-            }
-            .frame(width: width, height: 32)
-            .foregroundStyle(paper).background(on ? color : ink)
-        }.buttonStyle(.plain)
-    }
 
     private var record: some View {
         Canvas { c, s in
@@ -195,48 +256,33 @@ struct DeckView: View {
         }
     }
 
+    /// Whole track with pads and playhead. Click to jump.
     private var wave: some View {
-        Canvas { c, s in
-            guard let sound = view.sound else { return }
-            let n = sound.peaks.count, step = s.width / CGFloat(n)
-            for (i, p) in sound.peaks.enumerated() {
-                let h = max(2, CGFloat(p) * s.height)
-                c.fill(Path(CGRect(x: CGFloat(i) * step, y: (s.height - h) / 2, width: step * 0.6, height: h)), with: .color(ink.opacity(0.55)))
-            }
-            let length = Double(sound.left.count) / sampleRate
-            let cue = view.cue.truncatingRemainder(dividingBy: length) / length
-            var flag = Path(); let cx = (cue < 0 ? cue + 1 : cue) * s.width
-            flag.move(to: CGPoint(x: cx, y: 0)); flag.addLine(to: CGPoint(x: cx + 10, y: 0)); flag.addLine(to: CGPoint(x: cx, y: 10))
-            c.fill(flag, with: .color(ink))
-            var at = view.position.truncatingRemainder(dividingBy: length) / length
-            if at < 0 { at += 1 }
-            c.fill(Path(CGRect(x: at * s.width - 1.5, y: 0, width: 3, height: s.height)), with: .color(color))
-        }
-    }
-}
-
-/// Flat horizontal fader. Double-click to reset.
-struct Slide: View {
-    let value: Double
-    let color: Color
-    let change: (Double) -> Void
-    let reset: () -> Void
-    var body: some View {
         GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(ink.opacity(0.25)).frame(height: 5)
-                Rectangle().fill(ink.opacity(0.5)).frame(width: 2, height: 14).offset(x: g.size.width / 2 - 1)
-                RoundedRectangle(cornerRadius: 4).fill(color)
-                    .overlay(Rectangle().fill(paper).frame(width: 2, height: 16))
-                    .frame(width: 30, height: 26)
-                    .offset(x: min(1, max(0, value)) * (g.size.width - 30))
+            Canvas { c, s in
+                guard let sound = view.sound else { return }
+                let length = sound.seconds
+                func x(_ t: Double) -> CGFloat {
+                    let f = (t / length).truncatingRemainder(dividingBy: 1)
+                    return (f < 0 ? f + 1 : f) * s.width
+                }
+                var bars = Path(); let step = s.width / CGFloat(sound.peaks.count)
+                for (i, p) in sound.peaks.enumerated() {
+                    let h = max(1.5, CGFloat(min(1, p * sound.trim)) * s.height)
+                    bars.addRect(CGRect(x: CGFloat(i) * step, y: (s.height - h) / 2, width: step * 0.6, height: h))
+                }
+                c.fill(bars, with: .color(ink.opacity(0.45)))
+                for t in view.pads.compactMap({ $0 }) {
+                    let at = x(t)
+                    c.fill(Path { $0.move(to: CGPoint(x: at, y: 0)); $0.addLine(to: CGPoint(x: at + 9, y: 0)); $0.addLine(to: CGPoint(x: at, y: 9)) }, with: .color(color))
+                }
+                c.fill(Path(CGRect(x: x(view.cue), y: s.height - 5, width: 8, height: 5)), with: .color(ink))
+                c.fill(Path(CGRect(x: x(view.position) - 1.5, y: 0, width: 3, height: s.height)), with: .color(color))
             }
-            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 1).onChanged {
-                change(min(1, max(0, ($0.location.x - 15) / (g.size.width - 30))))
-            })
-            .onTapGesture(count: 2, perform: reset)
+            .onTapGesture { at in
+                if let s = view.sound { booth.decks[index].jump(to: at.x / g.size.width * s.seconds) }
+            }
         }
     }
 }
