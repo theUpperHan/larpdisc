@@ -104,7 +104,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 }
 ```
 
-Keys: `play` `cue` `sync` `pad1` `pad2` `pad3` `pad4` `loop` `half` `double` `key` `slip` `cut` `echo` `mute` `faster` `slower` `next` `autosync` `curve` `record` `live` `swap` `theme`
+Keys: `play` `cue` `sync` `pad1` `pad2` `pad3` `pad4` `loop` `half` `double` `key` `slip` `cut` `echo` `mute` `faster` `slower` `next` `autosync` `curve` `record` `live` `pads` `swap` `theme`
 
 Keyboard shortcuts stay the same in every theme, so your hands never have to relearn them.
 

@@ -10,6 +10,9 @@ final class Booth: ObservableObject {
     /// Which deck follows the other's beat, or nil with auto sync off. The newest arrival follows.
     @Published var follower: Int? = 1
     @Published var padCount = 0
+    /// Both hands on one trackpad, even when there are two. With only one connected it's always that way.
+    @Published private(set) var wantsOne = UserDefaults.standard.bool(forKey: "onePad")
+    var onePad: Bool { wantsOne || padCount == 1 }
     @Published var crate: [Sound] = Sounds.builtIns()
     @Published var message: String?
     @Published private(set) var recent = UserDefaults.standard.stringArray(forKey: "recent") ?? []
@@ -38,6 +41,7 @@ final class Booth: ObservableObject {
     private var hands = [Hand(), Hand()]
     private var side: [String: Int] = [:]
     private var shown: [[Finger]] = [[], []]
+    private var oneForTouch = UserDefaults.standard.bool(forKey: "onePad"), owner: Int?      // on one pad: whichever trackpad was touched first, until it's let go
     private var listening = false, swappedForTouch = false, didSweep = false
     private var didTap = false, didPad = false, didFade = false
 
@@ -151,16 +155,17 @@ final class Booth: ObservableObject {
         let pads = Trackpads.shared.pads
         let padIndex = pads.firstIndex { $0 === pad } ?? 0
         guard padIndex < 2 else { return }
-        let single = pads.count == 1
+        let single = pads.count == 1 || oneForTouch
+        if single, pads.count > 1 {
+            if owner == nil, !fingers.isEmpty { owner = padIndex }
+            guard owner == padIndex else { return }
+            if fingers.isEmpty { owner = nil }
+        }
+        let halves = single ? Booth.halves(fingers, side: &side) : [fingers, fingers]
         let now = ProcessInfo.processInfo.systemUptime
         for half in 0...1 {
             if !single && padIndex != half { continue }
-            // One trackpad: left half is deck A, right half deck B, decided where a finger lands.
-            let mine = single ? fingers.filter { f in
-                let k = "f\(f.id)"
-                if side[k] == nil { side[k] = f.x < 0.5 ? 0 : 1 }
-                return side[k] == half
-            } : fingers
+            let mine = halves[half]
             let deck = swappedForTouch ? 1 - half : half
             for move in hands[half].update(mine, width: pad.width, height: pad.height, at: now) {
                 switch move {
@@ -173,16 +178,31 @@ final class Booth: ObservableObject {
             // Half a trackpad fills a whole one on screen.
             shown[deck] = single ? mine.map { Finger(id: $0.id, x: min(1, max(0, $0.x * 2 - Float(half))), y: $0.y) } : mine
         }
-        if single {
-            let ids = Set(fingers.map { "f\($0.id)" })
-            side = side.filter { ids.contains($0.key) }
-        }
+    }
+    /// One trackpad, two hands: the left half is deck A, the right half deck B. A finger belongs to the half it landed on
+    /// until it lifts, so a long scratch can cross the middle.
+    static func halves(_ fingers: [Finger], side: inout [String: Int]) -> [[Finger]] {
+        let ids = Set(fingers.map { "f\($0.id)" }); side = side.filter { ids.contains($0.key) }
+        for f in fingers where side["f\(f.id)"] == nil { side["f\(f.id)"] = f.x < 0.5 ? 0 : 1 }
+        return [0, 1].map { half in fingers.filter { side["f\($0.id)"] == half } }
+    }
+    func usePads(one: Bool) {
+        if !one, padCount == 1 { flash("Connect a second trackpad to use two.") }
+        guard one != wantsOne else { return }
+        wantsOne = one; UserDefaults.standard.set(one, forKey: "onePad"); clearTouches()
+    }
+    /// Taking a picture or filming: whatever gets typed meanwhile isn't meant for us.
+    var posing = false
+    /// For pictures: the look of one pad, without changing what you chose.
+    func pretendOnePad() { wantsOne = true }
+    private func flash(_ said: String) {
+        message = said; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if self?.message == said { self?.message = nil } }
     }
 
     func fingers(_ deck: Int) -> [Finger] { touchLock.withLock { shown[deck] } }
 
     private func clearTouches() {
-        touchLock.withLock { hands = [Hand(), Hand()]; side = [:]; shown = [[], []]; swappedForTouch = swapped }
+        touchLock.withLock { hands = [Hand(), Hand()]; side = [:]; shown = [[], []]; swappedForTouch = swapped; oneForTouch = wantsOne; owner = nil }
         decks.forEach { $0.hold(false); $0.setSweep(0) }
     }
 
@@ -387,6 +407,7 @@ final class Booth: ObservableObject {
 
     /// Keys by position on the keyboard. Left hand runs deck A, right hand mirrors it on deck B.
     private func key(_ e: NSEvent) -> Bool {
+        if posing { return true }
         let down = e.type == .keyDown, first = down && !e.isARepeat
         if e.modifierFlags.contains(.command) {
             guard e.keyCode == 15 else { return false }                    // command-R
@@ -425,6 +446,7 @@ final class Booth: ObservableObject {
             4: { self.decks[1].setKeyLock(!self.decks[1].view.keyLock) },                  // H
             11: { self.toggleAutoSync() },                                                 // B
             9: { self.sharp.toggle() },                                                    // V
+            37: { self.usePads(one: !self.onePad) },                                       // L
             1: { self.swapSides() },                                                       // S
             45: { self.onNextTheme?() },                                                   // N
             23: { self.nextRecord(0) }, 22: { self.nextRecord(1) },                        // 5 6

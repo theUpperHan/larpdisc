@@ -16,7 +16,7 @@ Plug a Magic Trackpad into your MacBook. Each trackpad is now a record. Put your
 
 Got two external trackpads? LarpDisc uses those and leaves the built-in one alone.
 
-Only have one trackpad? The left half is deck A and the right half is deck B. You are still a DJ.
+Only have one trackpad? The left half is deck A and the right half is deck B. You are still a DJ. The switch at the top of the window, or **L**, puts both hands on one pad even when you have two.
 
 ## Run it
 
@@ -59,7 +59,7 @@ Leave **auto sync** on. Whichever record joins second matches the first one's te
 | Echo (hold) | C | M |
 | Mute (hold) | Z | `/` |
 
-**← →** crossfader, **↓** centre, **V** sharp or smooth curve, **B** auto sync, **S** swap trackpads.
+**← →** crossfader, **↓** centre, **V** sharp or smooth curve, **B** auto sync, **S** swap trackpads, **L** one trackpad or two.
 
 - **Key lock** changes tempo without changing pitch. On by default, and it steps aside the moment you touch the record. Turn it off for the real turntable pitch bend.
 - **Slip** keeps the track running underneath while you scratch. Let go and it carries on from where it would have been.

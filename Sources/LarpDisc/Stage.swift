@@ -47,7 +47,7 @@ struct Stage: View {
     @ViewBuilder private func view(_ part: String, _ slot: Slot, _ size: CGSize, _ scale: CGFloat, _ theme: Theme, _ decks: [Deck.View], _ fingers: [[Finger]], _ now: Date) -> some View {
         let i = part.hasSuffix("B") ? 1 : 0, tint = theme.lit(i)
         switch part {
-        case "stage" where theme.w("stage.scene") == "hands": HandsArt(theme: theme, decks: decks, traces: booth.traces, fingers: fingers, now: now, scale: scale)
+        case "stage" where theme.w("stage.scene") == "hands": HandsArt(theme: theme, decks: decks, traces: booth.traces, fingers: fingers, now: now, scale: scale, one: booth.onePad)
         case "stage": StageArt(theme: theme, decks: decks, levels: Booth.levels(booth.fader, sharp: booth.sharp), fingers: fingers, now: now, scale: scale)
         case "wordmark": words(theme.w("wordmark.text"), slot, size, scale, theme, display: true)
         case "hint": words(hint, slot, size, scale, theme)
@@ -55,6 +55,7 @@ struct Stage: View {
             let n = decks[0].reversals + decks[1].reversals
             words("\(Rank.all[Rank.current(n)].1) · \(n)", slot, size, scale, theme)
         case "live": KeyLike(theme: theme, info: booth.key("live", deck: 0, themes: themes), slot: slot, size: size, scale: scale)
+        case "pads": PadSwitch(booth: booth, theme: theme, scale: scale)
         case "closeupA", "closeupB": CloseUp(theme: theme, view: decks[i], color: tint, now: now)
         case "overviewA", "overviewB": Overview(theme: theme, deck: booth.decks[i], view: decks[i], tint: tint, now: now)
         case "crateA", "crateB": crate(i, decks[i], slot, size, scale, theme)
@@ -83,9 +84,10 @@ struct Stage: View {
     }
 
     private var hint: String {
-        if booth.live, booth.lesson < Booth.lessons.count { return "\(booth.lesson + 1)/\(Booth.lessons.count)  \(Booth.lessons[booth.lesson])" }
+        if booth.live, booth.lesson < Booth.lessons.count { let say = booth.onePad && booth.lesson == 0 ? "Two fingers on the right half. Scratch it." : Booth.lessons[booth.lesson]
+            return "\(booth.lesson + 1)/\(Booth.lessons.count)  \(say)" }
         if let m = booth.message { return m }
-        return booth.padCount == 0 ? "No trackpad found" : booth.padCount == 1 && !booth.live ? "1 trackpad, split in half" : booth.syncStatus
+        return booth.padCount == 0 ? "No trackpad found" : booth.onePad && !booth.live ? "Left half, left hand. Right half, right hand." : booth.syncStatus
     }
 
     private func crate(_ i: Int, _ d: Deck.View, _ slot: Slot, _ size: CGSize, _ scale: CGFloat, _ theme: Theme) -> some View {
@@ -110,6 +112,36 @@ struct Stage: View {
         }
         .menuStyle(.button).buttonStyle(.plain).lineLimit(1)
         .frame(width: size.width, height: size.height, alignment: slot.align == "right" ? .trailing : .leading)
+    }
+}
+
+/// Two trackpads or one, drawn as what they are. The lit one is in use.
+private struct PadSwitch: View {
+    @ObservedObject var booth: Booth
+    let theme: Theme, scale: CGFloat
+    var body: some View {
+        HStack(spacing: 6 * scale) {
+            HStack(spacing: 0) { side(one: false); side(one: true) }
+                .padding(2 * scale).background(RoundedRectangle(cornerRadius: 9 * scale).fill(theme.color("text").opacity(0.12)))
+            if theme.f("keys.hints") { KeyMark(text: theme.body.text("L", max(9.5, 12 * scale))) }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func side(one: Bool) -> some View {
+        let on = booth.onePad == one, ink = on ? theme.color("background") : theme.color("text")
+        return Button { booth.usePads(one: one) } label: {
+            Canvas { c, s in
+                let h = 11 * scale, w = 15 * scale, gap = one ? 0 : 3 * scale, y = (s.height - h) / 2, x = s.width / 2, line = StrokeStyle(lineWidth: 1.6 * scale)
+                if one {
+                    c.stroke(Path(roundedRect: CGRect(x: x - w * 0.8, y: y, width: w * 1.6, height: h), cornerRadius: 2.5 * scale), with: .color(ink), style: line)
+                    c.stroke(Path { $0.move(to: CGPoint(x: x, y: y)); $0.addLine(to: CGPoint(x: x, y: y + h)) }, with: .color(ink), style: StrokeStyle(lineWidth: 1.4 * scale, dash: [2.2 * scale, 1.8 * scale]))
+                } else {
+                    for k in [x - gap / 2 - w, x + gap / 2] { c.stroke(Path(roundedRect: CGRect(x: k, y: y, width: w, height: h), cornerRadius: 2.5 * scale), with: .color(ink), style: line) }
+                }
+            }
+            .frame(width: 50 * scale, height: 24 * scale)
+            .background(RoundedRectangle(cornerRadius: 7 * scale).fill(on ? theme.color("text") : .clear)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(one ? "One trackpad for both hands" : "One trackpad for each hand").accessibilityLabel(one ? "One trackpad" : "Two trackpads").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

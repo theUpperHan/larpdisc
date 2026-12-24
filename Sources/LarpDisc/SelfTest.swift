@@ -452,7 +452,7 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
         for name in ["hands", "Christmas", "takeover", "blast", "33", "studio", "kronberg", "riso", "acid", "pocket", "tomato", "oxblood", "bottle"] {
             var p: [String] = []
             let t = (try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent(name + ".larpdisc"))).map { Theme($0, problems: &p) }
-            check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 1
+            check("theme \(name) is complete and clean", t != nil && p.isEmpty && t!.colors.count >= Theme.colorNames.count - 2 && t!.slots.count >= Theme.parts.count - 2
                   && Theme.settings.allSatisfy { s in ["record.xB", "record.yB", "title.xB", "title.yB", "colors.litA", "colors.litB"].contains(s.path) || s.path.hasPrefix("fonts.wordmark.") || Theme.value(t!.raw, s.path) != nil }, p.joined(separator: " "))
             if let t {      // what we save must read back the same
                 var q: [String] = []; let again = (try? Theme.json(Data(Theme.write(t.raw).utf8))).map { Theme($0, problems: &q) }
@@ -486,6 +486,24 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             for _ in 0..<40 { master.render([d], 128, &l, &r) }
             check("a muted deck leaves a gap in the line", d.view.shut); d.setMuted(false)
             for _ in 0..<40 { master.render([d], 128, &l, &r) }; check("and an open one doesn't", !d.view.shut)
+            do {    // two hands on one trackpad
+                var side: [String: Int] = [:], hands = [Hand(), Hand()], moved = [0.0, 0.0], held = [false, false]
+                func finger(_ id: Int32, _ x: Float) -> Finger { Finger(id: id, x: x, y: 0.5) }
+                for k in 0...20 {      // left hand goes right across the middle, right hand goes left
+                    let d = Float(k) * 0.02, all = [finger(1, 0.2 + d), finger(2, 0.3 + d), finger(3, 0.7 - d), finger(4, 0.8 - d)]
+                    for (i, mine) in Booth.halves(all, side: &side).enumerated() {
+                        for m in hands[i].update(mine, width: 150, height: 100, at: Double(k) * 0.01) {
+                            if case .hold(let on) = m { held[i] = on }; if case .drag(let mm) = m { moved[i] += mm }
+                        }
+                    }
+                }
+                check("two hands scratch one pad at once", held == [true, true] && moved[0] > 50 && moved[1] < -50, "\(moved)")
+                let z = Booth(), before = UserDefaults.standard.object(forKey: "onePad"); defer { UserDefaults.standard.set(before, forKey: "onePad") }
+                z.padCount = 2; z.usePads(one: true); let on = z.onePad; z.usePads(one: false); let off = !z.onePad && z.message == nil
+                z.padCount = 1; z.usePads(one: false)
+                check("the switch: one, two, and only one connected", on && off && z.onePad && z.message != nil, z.message ?? "")
+                check("a lifted finger is forgotten", Booth.halves([finger(1, 0.9)], side: &side)[0].count == 1 && Booth.halves([], side: &side) .allSatisfy(\.isEmpty) && Booth.halves([finger(1, 0.9)], side: &side)[1].count == 1)
+            }
             do {    // both titles, one size
                 func fit(_ a: String?, _ b: String?) -> (size: CGFloat, words: [[String]]) { StageArt.titles([a, b], lines: 2, size: 60, rooms: [120, 120]) { CGFloat($0.count) * $1 } }
                 let near = fit("叮当铃铛", "疯狂鹿"), long = fit("Jail", "Supercalifragilisticexpialidocious Song"), one = fit("Hey", nil)

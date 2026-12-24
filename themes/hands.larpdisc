@@ -28,7 +28,8 @@
   "layout": {
     "stage": [0, 44, 1280, 576],
     "wordmark": { "frame": [84, 6, 150, 36], "size": 20 },
-    "hint": { "frame": [260, 8, 400, 32], "size": 13, "color": "line" },
+    "hint": { "frame": [260, 8, 325, 32], "size": 13, "color": "line" },
+    "pads": [590, 7, 160, 34],
     "rank": { "frame": [780, 8, 310, 32], "size": 13, "align": "right", "color": "line" },
     "live": { "frame": [1150, 9, 110, 30], "size": 13 },
     "closeupA": [0, 610, 1280, 30], "closeupB": [0, 644, 1280, 30],
