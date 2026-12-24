@@ -328,7 +328,7 @@ enum SelfTest {
             check("the Christmas pack is whole", got.problems.isEmpty && got.sounds.count == 5 && got.start.allSatisfy(names.contains), got.problems.joined(separator: " ") + names.joined(separator: ", "))
             let kits = got.sounds.filter { $0.beat == nil }
             check("its kits have four named pads each", kits.count == 3 && kits.allSatisfy { $0.hits.count == 4 && $0.padNames.count == 4 && $0.oneShot })
-            if let song = got.sounds.first(where: { $0.name == "叮当 猛的" }) {
+            if let song = got.sounds.first(where: { $0.name == got.start.first }) {
                 // Compressed audio can start late. The drop has to be exactly where the pad says.
                 let at = Int(song.cues[1] * sampleRate), early = song.left[(at - 4_000)..<(at - 200)].map(abs).max()!, late = song.left[at..<(at + 480)].map(abs).max()!
                 check("the drop lands on its pad", early < 0.03 && late > 0.4, String(format: "%.3f before, %.2f after", early, late))
@@ -341,6 +341,8 @@ enum SelfTest {
             check("a pack installs complete", Pack.records((try? Theme.json(Data(contentsOf: away.appendingPathComponent("theme.djlarp")))) ?? [:], in: away).sounds.count == 5)
             try? FileManager.default.removeItem(at: away)
             var p: [String] = []; let t = (try? ThemeStore.complete(pack.appendingPathComponent("theme.djlarp"))).map { Theme($0, problems: &p) }
+            let plain = ThemeStore.builtInThemes().allSatisfy { $0.body.family == "system" && $0.body.chinese.isEmpty && $0.body.width == "standard" }
+            check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 12)
             check("the Christmas theme is clean", t != nil && p.isEmpty, p.joined(separator: " "))
         }
 

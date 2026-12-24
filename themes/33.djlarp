@@ -11,8 +11,7 @@
     "key": "#efe2c4", "keyText": "#16110d", "accent": "#e5a823"
   },
   "fonts": {
-    "display": { "family": "Futura", "weight": "bold", "width": "condensed", "letters": "upper", "spacing": -0.02 },
-    "body": { "family": "Futura", "weight": "medium", "letters": "asis", "spacing": 0 }
+    "display": { "family": "Futura", "weight": "bold", "width": "condensed", "letters": "upper", "spacing": -0.02 }
   },
   "stage": { "split": "fixed", "angle": 33.3, "beats": false, "grain": 0.5, "halftone": 0.8 },
   "record": { "style": "cut", "ink": "record", "size": 0.86, "x": 0.4, "y": 0.52, "xB": 0.64, "yB": 0.52 },
