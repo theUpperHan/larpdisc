@@ -57,6 +57,8 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | Setting | Values |
 |---|---|
 | `stage.scene` | `records`: colour fields and big titles, everything below. `hands`: two trackpads, and the arm draws your scratches. It uses `record` for the pads, `needle` for the arm and the line, and ignores the split, record and title position settings. |
+| `stage.line` | What a scratch leaves behind when the scene is `hands`: `ink`, or `lights` on a wire that burn as bright as the sound |
+| `stage.bulbs` | Colours for the lights, in order: `"#ff4a3d #ffc83d"` |
 | `stage.split` | `fader`: the louder deck takes over the screen. `fixed`: half each. `none` |
 | `stage.angle` | 0 to 60 degrees |
 | `stage.beats` | Four columns that count the beat |
@@ -86,6 +88,7 @@ Anything you leave out comes from `base`. That can be `Takeover` (the default) o
 | `keys.align` | `left` or `center` |
 | `keys.slant` | 0 to 45 degrees |
 | `keys.radius`, `keys.gap`, `keys.scale` | Corners, space, text size |
+| `keys.icons` | Play and pause as symbols instead of words |
 | `keys.quiet` | No boxes on the last row until a key is lit |
 | `keys.hints` | Show the keyboard shortcuts |
 | `keys.labels` | Rename keys: `{ "echo": "WOOO" }` |

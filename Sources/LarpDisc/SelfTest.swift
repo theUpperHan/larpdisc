@@ -453,6 +453,8 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             check("pushing goes up and clears the name", up > 0.12 && trace.calm == 0, "y \(up)")
             hand(0.3, -1); check("pulling back goes down", trace.y < 0, "y \(trace.y)")
             let before = trace.y; v.position += 40; hand(0.05, 0); check("a jump in the song isn't a hand", abs(trace.y - before) < 0.05)
+            v.sound = tone; hand(0.1, 1); let bright = trace.dots.last!; v.shut = true; hand(0.1, 1); let dark = trace.dots.last!; v.shut = false
+            check("lights burn with the sound and go out with it", bright.loud > 0.2 && dark.loud == 0 && dark.along > bright.along + 20, "\(bright.loud), \(dark.loud)")
             v.held = false; hand(1.6, 1); check("letting go brings the name back", trace.calm == 1)
             hand(4, 1); check("the line is forgotten", trace.dots.isEmpty)
             let d = Deck(); d.load(tone); d.setPlaying(true); d.setMuted(true)

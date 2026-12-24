@@ -70,6 +70,8 @@ struct Theme {
         ("litA", "Deck A, lit"), ("litB", "Deck B, lit"),
     ].map { Setting(path: "colors.\($0.0)", kind: .color, label: $0.1) } + font("display", "Big") + font("body", "Small") + font("wordmark", "Name") + [
         Setting(path: "stage.scene", kind: .choice(["records", "hands"]), label: "Picture"),
+        Setting(path: "stage.line", kind: .choice(["ink", "lights"]), label: "Scratch line"),
+        Setting(path: "stage.bulbs", kind: .line, label: "Bulb colours"),
         Setting(path: "stage.split", kind: .choice(["fader", "fixed", "none"]), label: "Colour split"),
         Setting(path: "stage.angle", kind: .number(0...60), label: "Split angle"),
         Setting(path: "stage.beats", kind: .flag, label: "Beat columns"),
@@ -107,6 +109,7 @@ struct Theme {
         Setting(path: "keys.gap", kind: .number(0...20), label: "Key gap"),
         Setting(path: "keys.scale", kind: .number(0.4...2), label: "Key text size"),
         Setting(path: "keys.quiet", kind: .flag, label: "No boxes on the last row"),
+        Setting(path: "keys.icons", kind: .flag, label: "Play as a symbol"),
         Setting(path: "keys.hints", kind: .flag, label: "Show shortcuts"),
         Setting(path: "meters.style", kind: .choice(["bars", "knobs", "text"]), label: "EQ style"),
         Setting(path: "fader.style", kind: .choice(["split", "line", "handle"]), label: "Fader style"),

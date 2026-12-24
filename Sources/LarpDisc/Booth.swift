@@ -265,11 +265,11 @@ final class Booth: ObservableObject {
 
     /// "B follows A", or why not.
     var syncStatus: String {
-        guard let f = follower else { return "Each deck on its own" }
+        guard let f = follower else { return "Sync off" }
         let v = decks.map(\.view), names = ["A", "B"]
-        if let i = v.firstIndex(where: { $0.sound?.beat == nil }) { return "\(names[i]) has no beat to match" }
-        if !v[1 - f].playing { return "The next one to play will match" }
-        return String(format: "\(names[f]) follows \(names[1 - f]) at %.1f", v[1 - f].sound!.beat!.bpm * v[1 - f].tempo)
+        if let i = v.firstIndex(where: { $0.sound?.beat == nil }) { return "\(names[i]) has no beat" }
+        if !v[1 - f].playing { return "Next one matches" }
+        return "\(names[f]) follows \(names[1 - f])"
     }
 
     private func keepInSync(jump: Bool = false) {

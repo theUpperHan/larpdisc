@@ -5,15 +5,18 @@
   "base": "hands",
   // The look and the sounds travel together in this folder.
   "colors": {
-    "background": "#c8102e", "text": "#ffffff", "line": "#ffffff",
-    "a": "#c8102e", "b": "#c8102e", "onA": "#ffffff", "onB": "#ffffff", "litA": "#ffffff", "litB": "#ffffff",
-    "record": "#0a5c36", "needle": "#ffffff",
-    "key": "#0a5c36", "keyText": "#ffffff", "accent": "#ffffff"
+    "background": "#0b2b20", "text": "#fff4d6", "line": "#fff4d699",
+    "a": "#c8102e", "b": "#c8102e", "onA": "#fff4d6", "onB": "#fff4d6", "litA": "#ffc83d", "litB": "#ffc83d",
+    "record": "#05140f", "needle": "#fff4d6",
+    "key": "#17493a", "keyText": "#fff4d6", "accent": "#ffc83d"
   },
+  // Scratching pulls out a string of lights. They burn as bright as the sound.
+  "stage": { "line": "lights", "bulbs": "#ff4a3d #ffc83d #35c878 #4aa8ff" },
   "fonts": {
     // Script for the two titles. The name in the corner stays plain, and so do the controls.
     "display": { "family": "Snell Roundhand", "chinese": "Xingkai SC, Xingkai TC, Kaiti SC", "weight": "black", "width": "standard", "letters": "title", "spacing": 0 }
   },
+  "title": { "size": 62 },
 
   // The sounds. Take one out, swap a file, rename a pad: it's all just this list.
   "records": [
