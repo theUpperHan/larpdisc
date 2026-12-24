@@ -334,7 +334,12 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
         do {    // the laughs
             let song = Moxing.carol()
             let drums = Sounds.beat(), fake = Sounds.kit("F", [drums, drums])
-            check("a kit is never mistaken for a song", BeatFinder.find(fake.left) != nil && fake.beat == nil && fake.oneShot && fake.cues.count == 2)
+            check("a kit is never mistaken for a song", BeatFinder.find(drums.left + drums.left) != nil && fake.beat == nil && fake.oneShot && fake.cues.count == 2)
+            // A quiet, squashed record has as much of a beat as a loud one, and hiss has none.
+            var dice: UInt32 = 7; let hiss = (0..<960_000).map { _ -> Float in dice = dice &* 1_664_525 &+ 1_013_904_223; return Float(dice >> 8) / Float(1 << 23) - 1 }
+            let flat = zip((0..<8).flatMap { _ in drums.left }, hiss).map { tanh($0 * 6 + $1 * 0.4) * 0.5 }
+            check("a flattened master still has its beat", BeatFinder.find(flat).map { abs($0.bpm - 92.01) < 0.3 } ?? false, "\(BeatFinder.find(flat)?.bpm ?? 0)")
+            check("hiss has no beat", BeatFinder.find(hiss) == nil)
             // Does the clown hit the notes? Listen in the middle of each "ha".
             var right = 0, at = 0.0; let eighth = 60.0 / 160 / 2 * 1.05
             for n in Jingle.melody.prefix(11) {

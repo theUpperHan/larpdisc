@@ -73,6 +73,8 @@ In December LarpDisc starts in its Christmas pack: snow, two Jingle Bells remixe
 
 It's an ordinary [pack](THEMES.md#packs-a-look-that-brings-its-own-sounds) at `themes/Christmas.larpdiscpack`. Nothing about it is built into the app, so you can open it, take it apart and make your own. The song is from 1857 and out of copyright, and the laughs and the elk are [CC0 or public domain](workshop/CREDITS.md).
 
+There's an English set too: open `packs/Carol.larpdiscpack` for a Carol of the Bells in A minor at 130. It has no drums for the first minute, so put something heavier on the other deck.
+
 ## Themes
 
 There are two: the default and Christmas. Press **N** to switch, or **⌘E** to make your own: colours, fonts, records, key shapes, where everything goes. A theme is a small `.larpdisc` file you can send to people. Double-click one to put it on. [How to make a theme](THEMES.md).

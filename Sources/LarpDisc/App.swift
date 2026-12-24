@@ -6,6 +6,7 @@ import SwiftUI
 struct Main {
     static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--make-christmas"), i + 1 < CommandLine.arguments.count { Export.run(to: CommandLine.arguments[i + 1]) }
+        if let i = CommandLine.arguments.firstIndex(of: "--beat"), i + 1 < CommandLine.arguments.count { print((try? Sounds.load(URL(fileURLWithPath: CommandLine.arguments[i + 1])))?.beat.map { "\($0.bpm) \($0.offset)" } ?? "none"); exit(0) }
         if CommandLine.arguments.contains("--selftest") { exit(SelfTest.run() ? 0 : 1) }
         LarpDiscApp.main()
     }
@@ -58,11 +59,29 @@ final class Delegate: NSObject, NSApplicationDelegate {
         themes.onPack = { [booth] in booth.use(pack: $0, $1) }
         let args = CommandLine.arguments
         // `open "build/LarpDisc.app" --args a.flac b.flac` starts with those on decks A and B.
-        for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") }).prefix(2).enumerated() {
+        for (deck, path) in args.dropFirst().filter({ $0.hasPrefix("/") && !$0.hasSuffix(".png") && !args.contains("--film") }).prefix(2).enumerated() {
             booth.open(URL(fileURLWithPath: path), deck: deck, themes: themes)
         }
         if args.contains("--demo") { DispatchQueue.main.asyncAfter(deadline: .now() + (args.contains("--both") ? 1.5 : 0)) { self.booth.demo(both: args.contains("--both"), chop: args.contains("--chop")) } }   // both hands wait for a pack's records
+        if let i = args.firstIndex(of: "--film"), i + 1 < args.count { film(into: URL(fileURLWithPath: args[i + 1]), args) }
         if let i = args.firstIndex(of: "--shot"), i + 1 < args.count { shoot(args[i + 1]) }
+    }
+    /// `--film folder jingle` or `--film folder carol song.flac`. Doesn't touch the theme you had on.
+    private func film(into folder: URL, _ args: [String]) {
+        let mine = UserDefaults.standard.string(forKey: "theme"), jingle = args.contains("jingle"); themes.show(jingle ? "Christmas" : "hands")
+        if let mine { UserDefaults.standard.set(mine, forKey: "theme") }
+        if !jingle {
+            let pack = URL(fileURLWithPath: "packs/Carol.larpdiscpack")
+            if let raw = try? Theme.json(Data(contentsOf: pack.appendingPathComponent("theme.larpdisc"))) { booth.use(pack: pack, raw) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [booth] in      // the records need a moment
+            if !jingle, let song = args.last, let s = try? Sounds.load(URL(fileURLWithPath: song)) { booth.put(s, on: 1) }
+            guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == "LarpDisc" }), let screen = w.screen?.visibleFrame else { exit(1) }
+            w.level = .floating; let h = min(screen.height, 1_032), size = NSSize(width: h * 1_280 / 860, height: h)
+            w.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - h / 2, width: size.width, height: h), display: true)
+            booth.live = true; print("window", w.windowNumber); fflush(stdout)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { booth.film(jingle ? .jingle() : .carol(), into: folder) { NSApp.terminate(nil) } }
+        }
     }
     /// `--demo --shot out.png`: silent, saves a picture of the window, quits.
     private func shoot(_ path: String) {
@@ -116,6 +135,7 @@ enum Export {
             let n = Jingle.shouts.count
             save(Jingle.rage(voices: Jingle.voices(said)), "jingle-rage", stereo: true)
             save(Jingle.record(), "jingle-bap", stereo: true)
+            save(Carol.record(), "carol-of-the-bells", stereo: true)
             func pad(_ x: [Float]?, _ name: String, _ loudness: Double = -10) { save(x.flatMap { $0.isEmpty ? nil : Sound(name: name, left: Moxing.louder($0, to: loudness), hits: []) }, name) }
             pad(Moxing.deer(said[15]?.left), "deer", -10); pad(said[6]?.left, "zouni"); pad(Moxing.lulu(), "lulu", -10)
             pad(Moxing.carol(notes: 6)?.left, "haha-short"); pad(Moxing.carol()?.left, "haha-carol"); pad(Moxing.bag()?.left, "laugh-bag"); pad(Moxing.clownRun()?.left, "clown"); pad(Moxing.ancestor()?.left, "laugh-1897")
