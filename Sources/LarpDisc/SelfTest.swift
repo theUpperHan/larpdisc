@@ -377,7 +377,7 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
         func theme(_ text: String) -> (Theme?, [String]) {
             do {
                 let own = try Theme.json(Data(text.utf8)), base = try ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc"))
-                var p: [String] = []; let t = Theme(Theme.merge(base, own), problems: &p); return (t, p)
+                var p: [String] = []; let t = Theme(ThemeStore.layer(base, own), problems: &p); return (t, p)
             } catch { return (nil, [error.localizedDescription]) }
         }
         do {    // the old name still works
@@ -432,6 +432,9 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
         check("five-line theme works", tiny.1.isEmpty && tiny.0?.name == "Pink" && tiny.0?.color("accent") == Theme.hex("#ff00aa") && tiny.0?.color("b") == theme("{ \"larpdisc\": 1 }").0?.color("b"))
         let typo = theme("{ larpdisc: 1, colors: { backgroud: '#fff', a: 'orangeish' }, keys: { style: 'cel', slant: 900 }, rows: { keysA: [['play', 'coo']] }, layout: { stage: [0, 0], fadr: [0,0,9,9] } }")
         check("typos are explained, not fatal", typo.0 != nil && typo.1.count == 7 && typo.1.contains { $0.contains("Did you mean \"background\"") } && typo.1.contains { $0.contains("Did you mean \"cue\"") }, "\n        " + typo.1.joined(separator: "\n        "))
+        let pink = theme("{ \"larpdisc\": 1, \"colors\": { \"b\": \"#ff88bb\" } }").0
+        check("a new deck colour lights up in that colour", pink?.lit(1) == Theme.hex("#ff88bb") && pink?.lit(0) == theme("{ \"larpdisc\": 1 }").0?.lit(0))
+        check("Oxblood, Tomato and Bottle light deck B in its own colour", ThemeStore.builtInThemes().filter { ["Oxblood", "Tomato", "Bottle"].contains($0.name) }.allSatisfy { $0.lit(1) == $0.deck(1) })
         check("bad values fall back to Takeover's", typo.0?.w("keys.style") == "cell" && typo.0?.color("a") == theme("{ \"larpdisc\": 1 }").0?.color("a") && typo.0?.slots["stage"]?.frame.width == 1280 && typo.0?.n("keys.slant") == 45)
         for (what, bad) in [("not JSON", "hello"), ("a list", "[1]"), ("no version", "{}"), ("newer version", "{\"larpdisc\": 99}"), ("empty", "")] { check("refuses \(what)", theme(bad).0 == nil, theme(bad).1.first ?? "") }
         check("file names are safe", ThemeStore.fileName("../../etc/pass:wd") == "etcpasswd.larpdisc" && ThemeStore.fileName("///") == "Theme.larpdisc")

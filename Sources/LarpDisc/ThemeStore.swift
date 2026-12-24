@@ -62,7 +62,14 @@ final class ThemeStore: ObservableObject {
         let base = own["base"] as? String ?? "takeover"
         guard let found = find(base, not: url) else { throw Theme.Problem("It builds on a theme called \"\(base)\", which isn't here.") }
         // Looks are inherited, sounds are not: their files live in the other pack.
-        return Theme.merge(try complete(found, depth: depth + 1).filter { $0.key != "records" && $0.key != "start" }, own)
+        return layer(try complete(found, depth: depth + 1).filter { $0.key != "records" && $0.key != "start" }, own)
+    }
+    /// A theme that picks its own deck colour doesn't want the brighter version of somebody else's.
+    static func layer(_ base: [String: Any], _ own: [String: Any]) -> [String: Any] {
+        var base = base, colors = base["colors"] as? [String: Any] ?? [:]; let mine = own["colors"] as? [String: Any] ?? [:]
+        for (deck, lit) in [("a", "litA"), ("b", "litB")] where mine[deck] != nil && mine[lit] == nil { colors[lit] = nil }
+        base["colors"] = colors
+        return Theme.merge(base, own)
     }
     private static func find(_ name: String, not me: URL) -> URL? {
         for dir in [builtInFolder, folder] {
