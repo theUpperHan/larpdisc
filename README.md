@@ -18,27 +18,46 @@ Needs macOS 14 or later and Xcode's command line tools.
 ./build.sh && open "build/DJ LARP.app"
 ```
 
-Press **Return** to go live. Deck A starts playing, your cursor disappears and the trackpads become records. **Esc** brings you back to your normal life.
+Press **Return** to go live. Deck A starts, your cursor disappears and the trackpads become records. The app teaches you the rest in five steps. **Esc** brings you back to your normal life.
 
-| On a trackpad | Does |
+## On a trackpad
+
+| Fingers | Does |
 |---|---|
-| Tap with one finger | Play or pause that deck |
-| Two fingers | Scratch. Right or away from you is forward. Hold still to stop the record. |
-| Tap with three fingers | Cue: back to the start point, stopped |
-| Four fingers | Nothing. Calm down. |
+| Two, moving | Scratch. Right or away from you is forward. Hold still to stop the record. |
+| One, tap | Play or pause |
+| One, sliding sideways | Filter. Left keeps the bass, right keeps the highs. Lift to let go. |
+| Three, tap | Cue: back to the start point, stopped |
+| Four | Nothing. Calm down. |
 
-| Key | Deck A | Deck B |
+## If you've never done this
+
+Leave **auto sync** on. Whichever record joins second matches the first one's tempo and beat, and snaps back in time after you scratch. Hit **7 8 9 0** for noises. Press **⌘R** to record; the file lands in Music > DJ LARP.
+
+## If you have
+
+| | Deck A | Deck B |
 |---|---|---|
 | Play / pause | Q | P |
-| Cue (with Shift: set the cue point here) | W | O |
+| Cue (Shift: set it here) | W | O |
 | Sync | E | I |
 | Tempo up / down | R / F | U / J |
-| Cut the sound (hold) | Z | `/` |
-| Pick a record | 1–5 | 6–0 |
+| Pads (empty: set it, Shift: clear) | 1–4 | 7–0 |
+| Next record | 5 | 6 |
+| Loop (Shift: halve it) | D | K |
+| Slip | T | Y |
+| Cut mode | X | `.` |
+| Echo (hold) | C | M |
+| Mute (hold) | Z | `/` |
 
-**← →** move the crossfader, **↓** centres it. **S** swaps which trackpad is which deck.
+**← →** crossfader, **↓** centre, **V** sharp or smooth curve, **B** auto sync, **S** swap trackpads.
 
-**Sync** finds each track's BPM and locks the beats together, and pulls them back after you scratch. Deck B follows deck A by default. Short sounds and tracks without a steady beat show NO BEAT and can't sync.
+- **Slip** keeps the track running underneath while you scratch. Let go and it carries on from where it would have been.
+- **Cut mode** works the fader while your hand is on the record. STAB mutes the pull back, CHOP gates in sixteenths.
+- **Pads** land on the same part of the beat, so jumping around never trips the groove.
+- Wrong beat or BPM? Click the record's name to shift or double it.
+
+## Your own music
 
 Drop a FLAC, WAV, MP3, M4A or AIFF onto a record to scratch it, or click the record's name to choose a file. Only the first 15 minutes load. Copy-protected files, such as Apple Music downloads, won't load.
 
