@@ -4,12 +4,13 @@ import SwiftUI
 /// Both lines run to the middle, so you can see one hand answer the other.
 struct HandsArt: View {
     let theme: Theme, decks: [Deck.View], traces: [Trace], fingers: [[Finger]], now: Date, scale: CGFloat
+    var one = false      // both hands on a single trackpad
 
     var body: some View {
         Canvas { c, s in
-            let gap = 20 * scale, h = s.height - gap, w = (s.width - gap * 3) / 2
+            let gap = 20 * scale, h = s.height - gap, between = one ? 0 : gap, w = (s.width - gap * 2 - between) / 2
             let both = StageArt.titles(c, theme, decks, scale, rooms: [0, 1].map { _ in room(CGSize(width: w, height: h)) })
-            for i in 0...1 { pad(c, i, both, CGRect(x: i == 0 ? gap : gap * 2 + w, y: 0, width: w, height: h), s) }
+            for i in 0...1 { pad(c, i, both, CGRect(x: i == 0 ? gap : gap + between + w, y: 0, width: w, height: h), s) }
         }
     }
 
@@ -25,8 +26,11 @@ struct HandsArt: View {
 
     private func pad(_ c: GraphicsContext, _ i: Int, _ both: (size: CGFloat, words: [[String]]), _ box: CGRect, _ s: CGSize) {
         let inward: CGFloat = i == 0 ? 1 : -1, paper = theme.color("record"), ink = theme.color("needle"), deck = theme.deck(i), d = decks[i], trace = traces[i]
-        let shape = Path(roundedRect: box, cornerRadius: 34 * scale)
+        // One pad is the two halves with nothing between them but a dashed line.
+        let round = 34 * scale, left = one && i == 1 ? 0 : round, right = one && i == 0 ? 0 : round
+        let shape = UnevenRoundedRectangle(topLeadingRadius: left, bottomLeadingRadius: left, bottomTrailingRadius: right, topTrailingRadius: right).path(in: one ? box.insetBy(dx: -0.5, dy: 0) : box)
         c.fill(shape, with: .color(paper))
+        if one, i == 1 { c.stroke(Path { $0.move(to: CGPoint(x: box.minX, y: box.minY + 14 * scale)); $0.addLine(to: CGPoint(x: box.minX, y: box.maxY - 14 * scale)) }, with: .color(ink.opacity(0.4)), style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, dash: [9 * scale, 11 * scale])) }
         var p = c; p.clip(to: shape)
 
         // The record, on the outer side, with the pad showing all round it

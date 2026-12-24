@@ -39,6 +39,7 @@ extension Booth {
         case "curve": return KeyInfo(title: sharp ? "Sharp" : "Smooth", hint: "V", on: sharp, press: { self.sharp.toggle() })
         case "record": return KeyInfo(title: recordingSince.map { let s = Int(-$0.timeIntervalSinceNow); return String(format: "%d:%02d", s / 60, s % 60) } ?? "Rec", hint: "⌘R", on: recordingSince != nil, press: { self.toggleRecording() })
         case "live": return KeyInfo(title: live ? "Live. Esc to stop" : "Go live", hint: live ? "" : "↩", on: live, press: { self.setLive(true) })
+        case "pads": return KeyInfo(title: onePad ? "1 pad" : "2 pads", hint: "L", on: onePad, press: { self.usePads(one: !self.onePad) })
         case "swap": return KeyInfo(title: "Swap", hint: "S", on: swapped, press: { self.swapSides() })
         case "theme": return KeyInfo(title: themes.theme.name, hint: "N", press: { themes.next() })
         default: return KeyInfo(title: name)
@@ -120,7 +121,7 @@ let explained = [
     "pad1": "Play this sound, or jump to this spot", "pad2": "Play this sound, or jump to this spot", "pad3": "Play this sound, or jump to this spot", "pad4": "Play this sound, or jump to this spot",
     "loop": "Repeat the last few beats. Shift halves it", "key": "Change the speed without changing the pitch", "slip": "The song keeps running underneath while you scratch",
     "cut": "Cuts the sound for you while you scratch: Stab, then Chop", "echo": "Hold for echo", "mute": "Hold for silence",
-    "autosync": "Whichever record joins second matches the first", "curve": "How the fader moves from one record to the other", "record": "Record your set to Music > LarpDisc",
+    "pads": "One trackpad for both hands, or one for each", "autosync": "Whichever record joins second matches the first", "curve": "How the fader moves from one record to the other", "record": "Record your set to Music > LarpDisc",
 ]
 
 struct KeyCap: View {

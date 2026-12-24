@@ -96,15 +96,16 @@ final class Delegate: NSObject, NSApplicationDelegate {
             guard let w = NSApp.windows.first(where: { $0.isVisible && $0.title == "LarpDisc" }), let screen = w.screen?.visibleFrame else { exit(1) }
             w.level = .floating; let h = min(screen.height, 1_032), size = NSSize(width: h * 1_280 / 860, height: h)
             w.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - h / 2, width: size.width, height: h), display: true)
-            booth.live = true; print("window", w.windowNumber); fflush(stdout)
+            booth.posing = true; booth.live = true; print("window", w.windowNumber); fflush(stdout)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { booth.film(jingle ? .jingle() : .carol(), into: folder) { NSApp.terminate(nil) } }
         }
     }
     /// `--demo --shot out.png`: silent, saves a picture of the window, quits.
     private func shoot(_ path: String) {
-        booth.silence()
+        booth.silence(); booth.posing = true
         if let i = CommandLine.arguments.firstIndex(of: "--theme") { themes.show(CommandLine.arguments[i + 1]) }
         NSApp.windows.first { $0.isVisible }?.level = .floating   // covered windows stop animating
+        if CommandLine.arguments.contains("--one-pad") { booth.pretendOnePad() }
         if CommandLine.arguments.contains("--live-look") { booth.live = true }   // the look only, cursor untouched
         if CommandLine.arguments.contains("--editor") {
             themes.arranging = true

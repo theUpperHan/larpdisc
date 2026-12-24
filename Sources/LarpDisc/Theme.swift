@@ -54,7 +54,7 @@ struct Theme {
     static let version = 1
     static let sheet = CGSize(width: 1280, height: 860)
     static let colorNames = ["background", "text", "line", "a", "b", "onA", "onB", "record", "needle", "key", "keyText", "accent", "litA", "litB"]
-    static let parts = ["stage", "wordmark", "hint", "rank", "live", "closeupA", "closeupB", "overviewA", "overviewB", "crateA", "crateB",
+    static let parts = ["stage", "wordmark", "hint", "rank", "live", "pads", "closeupA", "closeupB", "overviewA", "overviewB", "crateA", "crateB",
                         "tempoA", "tempoB", "keysA", "keysB", "keysMix", "eqA", "eqB", "fader"]
     private static func font(_ p: String, _ name: String) -> [Setting] {
         [Setting(path: "fonts.\(p).family", kind: .font, label: "\(name) font"),
@@ -117,7 +117,7 @@ struct Theme {
         Setting(path: "closeup.space", kind: .number(0...10), label: "Waveform space"),
     ]
     static let keyNames = ["play", "cue", "sync", "pad1", "pad2", "pad3", "pad4", "loop", "half", "double", "key", "slip", "cut", "echo", "mute",
-                           "faster", "slower", "next", "autosync", "curve", "record", "live", "swap", "theme"]
+                           "faster", "slower", "next", "autosync", "curve", "record", "live", "pads", "swap", "theme"]
 
     // MARK: Parsed values
 
