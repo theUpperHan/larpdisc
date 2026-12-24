@@ -2,7 +2,14 @@ import AVFoundation
 
 /// Everything here is synthesised on launch, so the repo ships no samples to clear.
 enum Sounds {
-    static func builtIns() -> [Sound] { [beat(), ahh(), airhorn(), siren()] }
+    static func builtIns() -> [Sound] { [beat(), house(), kit("SCRATCH KIT", [ahh(), stab(), zap(), airhorn()]), siren()] }
+
+    /// Several sounds on one record, with gaps. Each one gets a pad.
+    static func kit(_ name: String, _ parts: [Sound]) -> Sound {
+        let gap = [Float](repeating: 0, count: Int(0.2 * sampleRate))
+        return Sound(name: name, left: Array(parts.map { normalise($0.left, 0.8) + gap }.joined()),
+                     padNames: parts.map { $0.name.uppercased().filter { $0.isLetter || $0 == " " } })
+    }
 
     private static func normalise(_ x: [Float], _ peak: Float = 0.85) -> [Float] {
         let m = x.map(abs).max() ?? 1
@@ -71,6 +78,59 @@ enum Sounds {
         return Sound(name: "AHHH", left: normalise(out))
     }
 
+    private static func saw(_ x: Double) -> Double { 2 * (x - x.rounded(.down)) - 1 }
+
+    static func stab() -> Sound {
+        let out: [Float] = (0..<Int(0.55 * sampleRate)).map { i in
+            let t = Double(i) / sampleRate
+            let chord = [174.6, 207.7, 261.6, 311.1, 349.2].reduce(0) { $0 + saw($1 * t) + saw($1 * 1.004 * t) }
+            return Float(tanh(chord * 0.35) * exp(-t * 5) * min(1, t * 400) * min(1, (0.55 - t) * 30))
+        }
+        return Sound(name: "STAB", left: normalise(out))
+    }
+
+    static func zap() -> Sound {
+        var phase = 0.0
+        let out: [Float] = (0..<Int(0.5 * sampleRate)).map { i in
+            let t = Double(i) / sampleRate
+            phase += (180 + 2_600 * exp(-t * 9)) / sampleRate
+            return Float(tanh(4 * sin(2 * .pi * phase)) * min(1, t * 500) * min(1, (0.5 - t) * 12))
+        }
+        return Sound(name: "ZAP", left: normalise(out, 0.6))
+    }
+
+    /// Eight bars of house, so there is something to mix the boom bap with.
+    static func house() -> Sound {
+        let step = 60.0 / 122 / 4, total = Int(step * 128 * sampleRate)
+        var l = [Float](repeating: 0, count: total), r = l, seed: UInt32 = 99
+        func noise() -> Double { seed = seed &* 1_664_525 &+ 1_013_904_223; return Double(seed >> 8) / Double(1 << 23) - 1 }
+        func add(_ s: Int, _ length: Double, _ pan: Double = 0, _ f: (Double) -> Double) {
+            let start = Int(Double(s) * step * sampleRate)
+            for i in 0..<Int(length * sampleRate) {
+                let x = f(Double(i) / sampleRate), k = (start + i) % total
+                l[k] += Float(x * (1 - max(0, pan))); r[k] += Float(x * (1 + min(0, pan)))
+            }
+        }
+        let roots = [55.0, 55, 65.41, 49]
+        for s in 0..<128 {
+            let root = roots[s / 32], inBar = s % 16
+            if s % 4 == 0 { add(s, 0.3) { t in sin(2 * .pi * (47 * t + 6 * (1 - exp(-t * 34)))) * exp(-t * 9) } }
+            if s % 8 == 4 { add(s, 0.2) { t in noise() * 0.4 * exp(-t * 22) } }
+            var last = 0.0
+            if s % 4 == 2 { add(s, 0.14, 0.2) { t in let x = noise(), y = x - last; last = x; return y * 0.16 * exp(-t * 22) } }
+            else { add(s, 0.04, -0.3) { t in let x = noise(), y = x - last; last = x; return y * 0.06 * exp(-t * 90) } }
+            if s % 4 != 0 { add(s, step * 0.9) { t in
+                tanh(2 * sin(2 * .pi * root * t) + 0.5 * sin(4 * .pi * root * t)) * 0.34 * min(1, t * 300) * min(1, (step * 0.9 - t) * 200) } }
+            if [3, 6, 11, 14].contains(inBar) {
+                add(s, 0.3, inBar < 8 ? -0.4 : 0.4) { t in
+                    [4.0, 4.757, 5.993, 7.127].reduce(0) { $0 + sin(2 * .pi * root * $1 * t) + 0.3 * sin(4 * .pi * root * $1 * t) } * 0.07 * exp(-t * 11) * min(1, t * 400)
+                }
+            }
+        }
+        let m = max(l.map(abs).max()!, r.map(abs).max()!)
+        return Sound(name: "BASEMENT HOUSE", left: l.map { $0 / m * 0.85 }, right: r.map { $0 / m * 0.85 }, beat: Beat(bpm: 122, offset: 0))
+    }
+
     static func airhorn() -> Sound {
         let n = Int(1.1 * sampleRate)
         var phases = [0.0, 0.0, 0.0]
@@ -85,7 +145,7 @@ enum Sounds {
             }
             return Float(tanh(x * 1.4) * min(1, hit * 300) * min(1, max(0, (length - hit) * 40)))
         }
-        return Sound(name: "AIR HORN", left: normalise(out, 0.6))
+        return Sound(name: "HORN", left: normalise(out, 0.6))
     }
 
     static func siren() -> Sound {
@@ -133,18 +193,35 @@ enum Sounds {
 /// The Mac reads the hype lines itself.
 final class HypeMan {
     private let synth = AVSpeechSynthesizer()
-    private var parts: [AVAudioPCMBuffer] = [], finished = false
-    func say(_ text: String, name: String, done: @escaping (Sound) -> Void) {
+    private var parts: [AVAudioPCMBuffer] = [], lines: [String] = [], said: [Sound] = []
+    private var done: (([Sound]) -> Void)?
+
+    func say(_ lines: [String], done: @escaping ([Sound]) -> Void) { self.lines = lines; self.done = done; next() }
+
+    private func next() {
+        guard !lines.isEmpty else { done?(said); done = nil; return }
+        let text = lines.removeFirst()
+        parts = []
         let line = AVSpeechUtterance(string: text)
         line.voice = AVSpeechSynthesisVoice(language: "en-US")
         line.pitchMultiplier = 0.8
+        var finished = false
         synth.write(line) { [weak self] buffer in
             DispatchQueue.main.async {
-                guard let self, !self.finished, let pcm = buffer as? AVAudioPCMBuffer else { return }
+                guard let self, !finished, let pcm = buffer as? AVAudioPCMBuffer else { return }
                 if pcm.frameLength > 0 { self.parts.append(pcm); return }
-                self.finished = true
-                if let s = try? Sounds.convert(self.parts, name: name) { done(s) }
+                finished = true
+                if let s = try? Sounds.convert(self.parts, name: text) { self.said.append(s.trimmed()) }
+                self.next()
             }
         }
+    }
+}
+
+private extension Sound {
+    func trimmed() -> Sound {
+        let floor = (left.map(abs).max() ?? 0) * 0.03
+        guard let a = left.firstIndex(where: { abs($0) > floor }), let b = left.lastIndex(where: { abs($0) > floor }), b > a + 100 else { return self }
+        return Sound(name: name, left: Array(left[a...b]))
     }
 }

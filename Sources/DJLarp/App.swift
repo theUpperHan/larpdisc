@@ -13,10 +13,10 @@ struct DJLarpApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     var body: some Scene {
         Window("DJ LARP", id: "booth") {
-            Stage(booth: delegate.booth).frame(minWidth: 960, minHeight: 740)
+            Stage(booth: delegate.booth).frame(minWidth: 1100, minHeight: 780)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1200, height: 800)
+        .defaultSize(width: 1280, height: 860)
     }
 }
 
@@ -37,13 +37,18 @@ final class Delegate: NSObject, NSApplicationDelegate {
     private func shoot(_ path: String) {
         booth.silence()
         NSApp.windows.first { $0.isVisible }?.level = .floating   // covered windows stop animating
+        if CommandLine.arguments.contains("--live-look") { booth.live = true }   // the look only, cursor untouched
+        let recording = CommandLine.arguments.contains("--rec")
+        if recording { booth.toggleRecording() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             guard let v = NSApp.windows.first(where: { $0.isVisible })?.contentView,
                   let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
             v.cacheDisplay(in: v.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             print("visible:", v.window?.occlusionState.contains(.visible) ?? false, "scratches:", self.booth.decks[1].view.reversals, "pads:", self.booth.padCount, "message:", self.booth.message ?? "none", "decks:", self.booth.decks.map { $0.view.sound?.name ?? "-" })
-            NSApp.terminate(nil)
+            guard recording else { return NSApp.terminate(nil) }
+            self.booth.toggleRecording()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { print(self.booth.message ?? "no message"); NSApp.terminate(nil) }
         }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { true }

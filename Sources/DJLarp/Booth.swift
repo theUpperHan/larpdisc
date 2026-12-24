@@ -7,14 +7,23 @@ final class Booth: ObservableObject {
     @Published var live = false
     @Published var swapped = false
     @Published var fader = 0.5 { didSet { applyFader() } }
-    /// Which deck follows the other's beat. On by default, so mixes just line up.
+    /// Which deck follows the other's beat, or nil with auto sync off. The newest arrival follows.
     @Published var follower: Int? = 1
     @Published var padCount = 0
     @Published var crate: [Sound] = Sounds.builtIns()
     @Published var message: String?
+    /// Sharp: both decks stay full until the very edge, for cutting. Off: a smooth blend.
+    @Published var sharp = false { didSet { applyFader() } }
+    @Published var loopBeats = [4.0, 4.0]
+    @Published var recordingSince: Date?
+    /// First-run lesson. Moves on when the move is actually made.
+    @Published var lesson = UserDefaults.standard.integer(forKey: "lesson")
 
     let decks = [Deck(), Deck()]
     private let engine = AVAudioEngine()
+    private var source: AVAudioSourceNode?
+    private var shelf = [0, 2]         // crate index on each deck
+    private let recorder = Recorder()
     private let hype = HypeMan()
     private var timer: Timer?
     private var demoTimer: Timer?
@@ -25,13 +34,14 @@ final class Booth: ObservableObject {
     private var hands = [Hand(), Hand()]
     private var side: [String: Int] = [:]
     private var shown: [[Finger]] = [[], []]
-    private var listening = false, swappedForTouch = false
+    private var listening = false, swappedForTouch = false, didSweep = false
+    private var didTap = false, didPad = false, didFade = false
 
     /// Finger travel that equals one second of record: a hand about 8 cm from the spindle at 33 rpm.
     private let millimetresPerSecond = 280.0
 
     init() {
-        decks[0].load(crate[0]); decks[1].load(crate[1])
+        decks[0].load(crate[0]); decks[1].load(crate[2])
         applyFader()
     }
 
@@ -45,6 +55,7 @@ final class Booth: ObservableObject {
             master.render(decks, Int(count), l, r)
             return noErr
         }
+        source = node
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         startAudio()
@@ -57,13 +68,15 @@ final class Booth: ObservableObject {
         Trackpads.shared.onFrame = { [weak self] in self?.touched($0, $1) }
         refreshPads()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshPads() }
-        let sync = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.keepInSync() }
+        let sync = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.keepInSync(); self?.keepTime(); self?.teach() }
         RunLoop.main.add(sync, forMode: .common)
         syncTimer = sync
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] e in
             (self?.key(e) ?? false) ? nil : e
         }
-        hype.say("I am a real DJ.", name: "I AM A REAL DJ") { [weak self] in self?.crate.append($0) }
+        hype.say(["Fresh!", "Oh yeah!", "DJ Larp!", "I am a real DJ."]) { [weak self] in
+            if !$0.isEmpty { self?.crate.append(Sounds.kit("HYPE KIT", $0)) }
+        }
     }
 
     private func startAudio() {
@@ -108,7 +121,8 @@ final class Booth: ObservableObject {
                 switch move {
                 case .hold(let on): decks[deck].hold(on)
                 case .drag(let mm): decks[deck].move(seconds: mm / millimetresPerSecond)
-                case .tap(let n): DispatchQueue.main.async { n == 1 ? self.togglePlay(deck) : self.decks[deck].goToCue() }
+                case .sweep(let v): decks[deck].setSweep(v); if v != 0 { didSweep = true }
+                case .tap(let n): DispatchQueue.main.async { n == 1 ? self.tapped(deck) : self.decks[deck].goToCue() }
                 }
             }
             shown[deck] = mine
@@ -123,7 +137,7 @@ final class Booth: ObservableObject {
 
     private func clearTouches() {
         touchLock.withLock { hands = [Hand(), Hand()]; side = [:]; shown = [[], []]; swappedForTouch = swapped }
-        decks.forEach { $0.hold(false) }
+        decks.forEach { $0.hold(false); $0.setSweep(0) }
     }
 
     /// Live: the cursor is parked and hidden so the trackpads are nothing but records.
@@ -143,6 +157,31 @@ final class Booth: ObservableObject {
         } else {
             CGAssociateMouseAndMouseCursorPosition(1); NSCursor.unhide()
             NSApp.presentationOptions = []
+            decks.forEach { $0.setMuted(false); $0.setEcho(false) }   // their key-up may never arrive
+        }
+    }
+
+    private func tapped(_ deck: Int) { didTap = true; togglePlay(deck) }
+
+    // MARK: First lesson
+
+    static let lessons = [
+        "TWO FINGERS ON THE RIGHT TRACKPAD. SCRATCH IT.",
+        "TAP WITH ONE FINGER TO STOP AND START A RECORD.",
+        "SLIDE ONE FINGER SIDEWAYS. THAT'S THE FILTER.",
+        "HIT 7 8 9 0 FOR NOISES.",
+        "← → DECIDES WHO'S LOUDER.",
+    ]
+    private func teach() {
+        guard live, lesson < Booth.lessons.count else { return }
+        let done = [decks.reduce(0) { $0 + $1.view.reversals } >= 4, didTap, touchLock.withLock { didSweep }, didPad, didFade][lesson]
+        guard done else { return }
+        lesson += 1
+        UserDefaults.standard.set(lesson, forKey: "lesson")
+        didTap = false; didPad = false; didFade = false; touchLock.withLock { didSweep = false }
+        if lesson == Booth.lessons.count {
+            message = "That's it. You're a DJ now."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.message = nil }
         }
     }
 
@@ -150,8 +189,15 @@ final class Booth: ObservableObject {
 
     func togglePlay(_ deck: Int) {
         let on = !decks[deck].view.playing
+        if on { arrive(deck) }
         decks[deck].setPlaying(on)
-        if on { keepInSync(jump: follower == deck) }
+        if on { keepInSync(jump: true) }
+    }
+
+    /// A deck that joins while the other one is playing matches it, never the other way round.
+    private func arrive(_ deck: Int) {
+        guard follower != nil, decks[1 - deck].view.playing else { return }
+        if follower != deck { follower = deck; decks.forEach { $0.setNudge(0) } }
     }
 
     func toggleSync(_ deck: Int) {
@@ -159,11 +205,26 @@ final class Booth: ObservableObject {
         decks.forEach { $0.setNudge(0) }
         keepInSync(jump: true)
     }
+    func toggleAutoSync() { toggleSync(follower ?? (decks[1].view.playing && !decks[0].view.playing ? 0 : 1)) }
 
-    /// Setting a tempo by hand takes that deck out of sync.
+    /// While synced the two tempos move together, whichever one is touched.
     func setTempo(_ deck: Int, _ value: Double) {
-        if follower == deck, decks.allSatisfy({ $0.view.sound?.beat != nil }) { follower = nil; decks[deck].setNudge(0) }
+        var deck = deck, value = value
+        if follower == deck, decks[1 - deck].view.playing, decks.allSatisfy({ $0.view.sound?.beat != nil }) {
+            value = decks[1 - deck].view.tempo * value / decks[deck].view.tempo
+            deck = 1 - deck
+        }
         decks[deck].setTempo(min(1.3, max(0.7, value)))
+        keepInSync()
+    }
+
+    /// "B FOLLOWS A", or why not.
+    var syncStatus: String {
+        guard let f = follower else { return "EACH DECK ON ITS OWN" }
+        let v = decks.map(\.view), names = ["A", "B"]
+        if let i = v.firstIndex(where: { $0.sound?.beat == nil }) { return "\(names[i]) HAS NO BEAT TO MATCH" }
+        if !v[1 - f].playing { return "THE NEXT ONE TO PLAY WILL MATCH" }
+        return String(format: "\(names[f]) FOLLOWS \(names[1 - f]) AT %.1f", v[1 - f].sound!.beat!.bpm * v[1 - f].tempo)
     }
 
     private func keepInSync(jump: Bool = false) {
@@ -171,9 +232,61 @@ final class Booth: ObservableObject {
         Sync.tick(leader: decks[1 - f], follower: decks[f], jump: jump)
     }
 
+    /// Echo and chop follow the music, using the other deck's beat when this one has none.
+    private func keepTime() {
+        let v = decks.map(\.view)
+        let bpm = v.map { d in d.sound?.beat.map { $0.bpm * d.tempo } }
+        for i in 0...1 {
+            let b = bpm[i] ?? bpm[1 - i] ?? 120
+            decks[i].setClock(echoSeconds: 45 / b, chopHz: b / 15)
+        }
+    }
+
+    /// How loud each deck is at a fader position.
+    static func levels(_ x: Double, sharp: Bool) -> (a: Double, b: Double) {
+        let edge = sharp ? 0.08 : 0.5
+        return (min(1, (1 - x) / edge), min(1, x / edge))
+    }
     private func applyFader() {
-        decks[0].setLevel(Float(min(1, (1 - fader) * 2)))
-        decks[1].setLevel(Float(min(1, fader * 2)))
+        let l = Booth.levels(fader, sharp: sharp)
+        decks[0].setLevel(Float(l.a)); decks[1].setLevel(Float(l.b))
+    }
+
+    func pad(_ deck: Int, _ i: Int) { didPad = true; decks[deck].pad(i) }
+
+    func toggleLoop(_ deck: Int) { decks[deck].setLoop(beats: decks[deck].view.loop == nil ? loopBeats[deck] : nil) }
+
+    func resizeLoop(_ deck: Int, by factor: Double) {
+        loopBeats[deck] = min(16, max(0.25, loopBeats[deck] * factor))
+        if decks[deck].view.loop != nil { decks[deck].setLoop(beats: loopBeats[deck]) }
+    }
+
+    func nextCut(_ deck: Int) { decks[deck].setCut(Cut(rawValue: (decks[deck].view.cut.rawValue + 1) % Cut.allCases.count)!) }
+
+    func put(_ sound: Sound, on deck: Int) {
+        if let i = crate.firstIndex(where: { $0 === sound }) { shelf[deck] = i }
+        arrive(deck)
+        decks[deck].load(sound)
+        keepInSync(jump: true)
+    }
+    private func nextRecord(_ deck: Int) { put(crate[(shelf[deck] + 1) % crate.count], on: deck) }
+
+    func toggleRecording() {
+        if recordingSince != nil {
+            recordingSince = nil
+            source?.removeTap(onBus: 0)
+            recorder.finish { [weak self] url in
+                self?.message = url.map { "Saved \($0.lastPathComponent) in Music > DJ LARP" } ?? "Nothing was recorded."
+                if let url, self?.live == false { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            }
+            return
+        }
+        guard let source else { return }
+        do {
+            try recorder.begin(source.outputFormat(forBus: 0))
+            source.installTap(onBus: 0, bufferSize: 4096, format: nil) { [recorder] buffer, _ in recorder.write(buffer) }
+            recordingSince = Date(); message = nil
+        } catch { message = "Can't record: \(error.localizedDescription)" }
     }
 
     func load(_ url: URL, deck: Int) {
@@ -182,7 +295,8 @@ final class Booth: ObservableObject {
             let result = Result { try Sounds.load(url) }
             DispatchQueue.main.async {
                 switch result {
-                case .success(let s): self?.decks[deck].load(s); self?.message = nil
+                case .success(let s):
+                    self?.crate.append(s); self?.put(s, on: deck); self?.message = nil
                 case .failure: self?.message = "Can't read \(url.lastPathComponent). Copy-protected files won't work."
                 }
             }
@@ -195,40 +309,53 @@ final class Booth: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url { load(url, deck: deck) }
     }
 
+    /// Keys by position on the keyboard. Left hand runs deck A, right hand mirrors it on deck B.
     private func key(_ e: NSEvent) -> Bool {
-        if e.modifierFlags.contains(.command) { return false }
-        let down = e.type == .keyDown
-        switch e.keyCode {
-        case 6: decks[0].setMuted(down); return true                       // Z
-        case 44: decks[1].setMuted(down); return true                      // /
-        case 123: if down { fader = max(0, fader - 0.05) }; return true    // left
-        case 124: if down { fader = min(1, fader + 0.05) }; return true    // right
-        case 125: if down { fader = 0.5 }; return true                     // down
-        case 15, 3, 32, 38:                                                // R F, U J
-            let deck = e.keyCode == 15 || e.keyCode == 3 ? 0 : 1
-            let step = e.keyCode == 15 || e.keyCode == 32 ? 0.005 : -0.005
-            if down { setTempo(deck, decks[deck].view.tempo + step) }
+        let down = e.type == .keyDown, first = down && !e.isARepeat
+        if e.modifierFlags.contains(.command) {
+            guard e.keyCode == 15 else { return false }                    // command-R
+            if first { toggleRecording() }
             return true
+        }
+        let shift = e.modifierFlags.contains(.shift)
+        func deck(_ a: UInt16, _ b: UInt16) -> Int? { e.keyCode == a ? 0 : e.keyCode == b ? 1 : nil }
+
+        // Held keys
+        if let d = deck(6, 44) { decks[d].setMuted(down); return true }     // Z /
+        if let d = deck(8, 46) { decks[d].setEcho(down); return true }      // C M
+        // Repeating keys
+        if let d = deck(15, 32) { if down { setTempo(d, decks[d].view.tempo + 0.005) }; return true }   // R U
+        if let d = deck(3, 38) { if down { setTempo(d, decks[d].view.tempo - 0.005) }; return true }    // F J
+        switch e.keyCode {
+        case 123: if down { fader = max(0, fader - 0.05); didFade = true }; return true    // left
+        case 124: if down { fader = min(1, fader + 0.05); didFade = true }; return true    // right
+        case 125: if down { fader = 0.5 }; return true                                     // down
+        case 53 where !live: return false                                                  // esc
         default: break
         }
-        guard down, !e.isARepeat else { return [36, 53, 49, 12, 35, 13, 31, 14, 34, 1].contains(e.keyCode) }
-        let shift = e.modifierFlags.contains(.shift)
-        switch e.keyCode {
-        case 36: setLive(!live)                                            // return
-        case 53: if !live { return false }; setLive(false)                 // esc
-        case 12: togglePlay(0)                                             // Q
-        case 35: togglePlay(1)                                             // P
-        case 13: shift ? decks[0].setCue() : decks[0].goToCue()            // W
-        case 31: shift ? decks[1].setCue() : decks[1].goToCue()            // O
-        case 14: toggleSync(0)                                             // E
-        case 34: toggleSync(1)                                             // I
-        case 1: swapped.toggle(); clearTouches()                           // S
-        default:
-            guard let c = e.charactersIgnoringModifiers, let n = Int(c) else { return false }
-            let i = n == 0 ? 9 : n - 1                    // 1-5 deck A, 6-0 deck B
-            if i % 5 < crate.count { decks[i / 5].load(crate[i % 5]) }
+        // Single presses
+        let actions: [UInt16: () -> Void] = [
+            36: { self.setLive(!self.live) }, 53: { self.setLive(false) },
+            12: { self.togglePlay(0) }, 35: { self.togglePlay(1) },                        // Q P
+            13: { shift ? self.decks[0].setCue() : self.decks[0].goToCue() },              // W
+            31: { shift ? self.decks[1].setCue() : self.decks[1].goToCue() },              // O
+            14: { self.toggleSync(0) }, 34: { self.toggleSync(1) },                        // E I
+            2: { shift ? self.resizeLoop(0, by: 0.5) : self.toggleLoop(0) },               // D
+            40: { shift ? self.resizeLoop(1, by: 0.5) : self.toggleLoop(1) },              // K
+            7: { self.nextCut(0) }, 47: { self.nextCut(1) },                               // X .
+            17: { self.decks[0].setSlip(!self.decks[0].view.slip) },                       // T
+            16: { self.decks[1].setSlip(!self.decks[1].view.slip) },                       // Y
+            11: { self.toggleAutoSync() },                                                 // B
+            9: { self.sharp.toggle() },                                                    // V
+            1: { self.swapped.toggle(); self.clearTouches() },                             // S
+            23: { self.nextRecord(0) }, 22: { self.nextRecord(1) },                        // 5 6
+        ]
+        if let act = actions[e.keyCode] { if first { act() }; return true }
+        if let i = [18, 19, 20, 21, 26, 28, 25, 29].firstIndex(of: Int(e.keyCode)) {        // 1-4, 7-0
+            if first { shift ? decks[i / 4].clearPad(i % 4) : pad(i / 4, i % 4) }
+            return true
         }
-        return true
+        return false
     }
 
     func silence() { engine.mainMixerNode.outputVolume = 0 }
@@ -244,6 +371,32 @@ final class Booth: ObservableObject {
             let next = 0.17 * (1 - cos(2 * .pi * 2.6 * t))
             self.decks[1].move(seconds: next - x); x = next
             self.touchLock.withLock { self.shown[1] = [Finger(id: 1, x: 0.4 + Float(x), y: 0.62), Finger(id: 2, x: 0.52 + Float(x), y: 0.68)] }
+        }
+    }
+}
+
+/// Writes the mix to an .m4a in ~/Music/DJ LARP.
+final class Recorder {
+    private let queue = DispatchQueue(label: "recorder")
+    private var file: AVAudioFile?
+
+    func begin(_ format: AVAudioFormat) throws {
+        let folder = FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("DJ LARP")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stamp = DateFormatter(); stamp.locale = Locale(identifier: "en_US_POSIX"); stamp.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let url = folder.appendingPathComponent("DJ LARP \(stamp.string(from: Date())).m4a")
+        let file = try AVAudioFile(forWriting: url, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: format.sampleRate,
+            AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 256_000,
+        ])
+        queue.sync { self.file = file }
+    }
+    func write(_ buffer: AVAudioPCMBuffer) { queue.async { try? self.file?.write(from: buffer) } }
+    func finish(_ done: @escaping (URL?) -> Void) {
+        queue.async {
+            let url = self.file.flatMap { $0.length > 0 ? $0.url : nil }
+            self.file = nil      // closes it
+            DispatchQueue.main.async { done(url) }
         }
     }
 }

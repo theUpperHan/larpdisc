@@ -70,7 +70,14 @@ final class Deck {
             guard let s = state.sound else { return }
             guard let at = state.pads[i] else { state.pads[i] = state.position; return }
             state.loop = nil
-            seek(at, stop: s.end(ofHitAt: at))
+            var to = at
+            if let b = s.beat, state.playing {     // land on the same part of the beat, so the groove never trips
+                let beat = 60 / b.bpm
+                var slide = (state.position - at) / beat
+                slide -= slide.rounded()
+                to += slide * beat
+            }
+            seek(to, stop: s.end(ofHitAt: at))
             state.playing = true; stopped = false
         }
     }
