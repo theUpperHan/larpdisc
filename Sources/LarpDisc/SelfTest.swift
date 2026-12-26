@@ -441,6 +441,27 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
             try? FileManager.default.removeItem(at: away)
             let plain = ThemeStore.builtInThemes().allSatisfy { $0.body.family == "system" && $0.body.chinese.isEmpty && $0.body.width == "standard" }
             check("every built-in theme has plain controls", plain && ThemeStore.builtInThemes().count == 13)
+            do {    // a folder with a manifest
+                let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString), set = root.appendingPathComponent("My Set"), out = root.appendingPathComponent("out.larpdiscpack"); defer { try? fm.removeItem(at: root) }
+                try? fm.createDirectory(at: set.appendingPathComponent("sounds"), withIntermediateDirectories: true)
+                Export.one(tune, to: set.appendingPathComponent("sounds/song.m4a")); Export.one(Sounds.ahh().left, to: set.appendingPathComponent("sounds/a.flac")); Export.one(Sounds.stab().left, to: set.appendingPathComponent("b.wav"))
+                func manifest(_ s: String) { try? Data(s.utf8).write(to: set.appendingPathComponent("manifest.json")) }
+                func found(_ u: URL) -> String {
+                    do { switch try Pack.look(in: u) { case .set(let r, _): return "set " + (r["name"] as? String ?? ""); case .songs(let s): return "songs " + s.map(\.lastPathComponent).joined(separator: ","); case .nothing: return "nothing" } }
+                    catch { return error.localizedDescription }
+                }
+                check("a folder without a manifest is just songs", found(set) == "songs b.wav", found(set))
+                manifest("{ \"look\": \"Christmas\", \"records\": [\"sounds/song.m4a\", { \"name\": \"Kit\", \"pads\": [\"sounds/a.flac\", { \"name\": \"Hit\", \"file\": \"b.wav\" }] }] } // notes are fine")
+                check("a manifest makes it a set, even one folder down", found(set) == "set My Set" && found(root) == "set My Set", found(root))
+                try? Pack.install(set, to: out)
+                let raw = (try? Theme.json(Data(contentsOf: out.appendingPathComponent("theme.larpdisc")))) ?? [:], got = Pack.records(raw, in: out)
+                check("the whole set comes in", got.problems.isEmpty && got.sounds.map(\.name) == ["song", "Kit"] && got.start == ["song", "Kit"] && got.sounds[1].padNames == ["A", "HIT"] && raw["base"] as? String == "Christmas", "\(got.sounds.map(\.name)) \(got.problems)")
+                func refused(_ s: String) -> String { manifest(s); let to = root.appendingPathComponent("no.larpdiscpack"); do { try Pack.install(set, to: to); return "installed" } catch { return fm.fileExists(atPath: to.path) ? "half" : error.localizedDescription } }
+                let gone = refused("{ \"records\": [\"b.wav\", \"x.flac\", \"y.wav\"] }"), out2 = refused("{ \"records\": [\"../../secret.wav\"] }"), empty = refused("{ \"records\": [] }")
+                check("a set with files missing stays out, and says which", gone.contains("x.flac, y.wav"), gone)
+                check("a manifest can't point outside its folder", out2.contains("outside"), out2)
+                check("a manifest without records says so", empty.contains("records"), empty)
+            }
             // Nothing we ship makes a sound of its own.
             let shipped = (fm.enumerator(at: ThemeStore.builtInFolder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { !["larpdisc"].contains($0.pathExtension) }
             check("the app ships no audio files", shipped.isEmpty, shipped.map(\.lastPathComponent).joined(separator: " "))

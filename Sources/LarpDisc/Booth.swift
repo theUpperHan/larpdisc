@@ -103,13 +103,14 @@ final class Booth: ObservableObject {
         func idle(_ i: Int) -> Bool { let v = decks[i].view; return !v.playing && !v.held && !live }
         for i in 0...1 where idle(i) && old.contains(where: { $0 === decks[i].view.sound }) { put(crate[i == 0 ? 0 : 2], on: i) }
         guard let folder else { return }
+        let before = decks.map { $0.view.sound }                          // a song you load meanwhile stays on
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let found = Pack.records(raw, in: folder)
             DispatchQueue.main.async {
                 guard let self, self.packTurn == turn else { return }
                 self.packed = found.sounds
                 self.crate.insert(contentsOf: found.sounds, at: 0)
-                for (i, name) in found.start.prefix(2).enumerated() where idle(i) { if let s = found.sounds.first(where: { $0.name == name }) { self.put(s, on: i) } }
+                for (i, name) in found.start.prefix(2).enumerated() where idle(i) && self.decks[i].view.sound === before[i] { if let s = found.sounds.first(where: { $0.name == name }) { self.put(s, on: i) } }
                 if !found.problems.isEmpty { self.message = found.problems.joined(separator: "  ") }
             }
         }
@@ -195,8 +196,8 @@ final class Booth: ObservableObject {
     var posing = false
     /// For pictures: the look of one pad, without changing what you chose.
     func pretendOnePad() { wantsOne = true }
-    private func flash(_ said: String) {
-        message = said; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if self?.message == said { self?.message = nil } }
+    private func flash(_ said: String, for seconds: Double = 4) {
+        message = said; DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.message == said { self?.message = nil } }
     }
 
     func fingers(_ deck: Int) -> [Finger] { touchLock.withLock { shown[deck] } }
@@ -375,6 +376,11 @@ final class Booth: ObservableObject {
 
     /// A song or a theme, from wherever: dropped, double-clicked or passed at launch.
     func open(_ url: URL, deck: Int, themes: ThemeStore) {
+        if url.hasDirectoryPath || (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true, !["larpdiscpack", "djlarpack"].contains(url.pathExtension.lowercased()) {
+            let got = themes.bring(folder: url)
+            if let said = got.said { flash(said, for: 8) }
+            return bring(got.songs)
+        }
         guard ["larpdisc", "larpdiscpack", "djlarp", "djlarpack"].contains(url.pathExtension.lowercased()) else { return load(url, deck: deck) }
         let said = themes.bring(url)
         message = said
@@ -392,6 +398,13 @@ final class Booth: ObservableObject {
         panel.allowedContentTypes = [.audio]; panel.allowsMultipleSelection = true
         panel.message = "Pick your own music: FLAC, WAV, MP3, M4A or AIFF"; panel.prompt = "Import"
         if panel.runModal() == .OK { bring(panel.urls) }
+    }
+    /// A folder with a manifest, or just a folder of songs.
+    func importFolder(_ themes: ThemeStore) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false; panel.canChooseDirectories = true
+        panel.message = "Pick a folder. With a manifest.json inside, the whole set comes in at once."; panel.prompt = "Import"
+        if panel.runModal() == .OK, let url = panel.url { open(url, deck: 0, themes: themes) }
     }
     /// Decks that are playing keep playing. One file goes to whichever deck is free.
     static func places(_ count: Int, playing: [Bool]) -> [Int?] {

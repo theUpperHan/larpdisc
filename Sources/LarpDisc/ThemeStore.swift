@@ -137,6 +137,29 @@ final class ThemeStore: ObservableObject {
 
     // MARK: Bringing files in
 
+    /// A whole folder: with a manifest it goes on as a set, look and sounds together. Without one, its songs come back to be loaded.
+    /// Importing a set again replaces the old copy, which goes to the Trash.
+    func bring(folder url: URL) -> (said: String?, songs: [URL]) {
+        do {
+            switch try Pack.look(in: url) {
+            case .nothing: return ("No manifest and no music in \(url.lastPathComponent).", [])
+            case .songs(let songs): return (nil, songs)
+            case .set(let raw, let from):
+                let name = raw["name"] as? String ?? url.lastPathComponent, fm = FileManager.default
+                try fm.createDirectory(at: ThemeStore.folder, withIntermediateDirectories: true)
+                let to = ThemeStore.folder.appendingPathComponent(ThemeStore.fileName(name, "larpdiscpack")), fresh = ThemeStore.folder.appendingPathComponent(".\(UUID().uuidString).larpdiscpack")
+                try Pack.install(from, to: fresh)
+                do {
+                    if fm.fileExists(atPath: to.path) { try fm.trashItem(at: to, resultingItemURL: nil) }
+                    try fm.moveItem(at: fresh, to: to)
+                } catch { try? fm.removeItem(at: fresh); throw error }
+                scan(); current = ""; show("user/" + to.deletingPathExtension().lastPathComponent)
+                let n = (raw["records"] as? [Any])?.count ?? 0
+                return (problems.isEmpty ? "\(name) is in: \(n) record\(n == 1 ? "" : "s"), everything there." : problems.joined(separator: "  "), [])
+            }
+        } catch { return ("\(url.lastPathComponent): \(error.localizedDescription)", []) }
+    }
+
     /// Checks a theme, copies it into the themes folder and puts it on. Themes hold settings only: nothing in one can run.
     @discardableResult func bring(_ url: URL) -> String {
         do {

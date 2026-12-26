@@ -21,7 +21,7 @@ struct LarpDiscApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 860)
-        .commands { ThemeMenu(themes: delegate.themes, booth: delegate.booth); MusicMenu(booth: delegate.booth) }
+        .commands { ThemeMenu(themes: delegate.themes, booth: delegate.booth); MusicMenu(booth: delegate.booth, themes: delegate.themes) }
 
         Window("Theme", id: "theme") { ThemeEditor(themes: delegate.themes) }
             .defaultSize(width: 420, height: 760)
@@ -50,9 +50,12 @@ struct ThemeMenu: Commands {
 /// Help: LarpDisc comes without songs, so the first thing anyone needs is a way to put their own in.
 struct MusicMenu: Commands {
     @ObservedObject var booth: Booth
+    let themes: ThemeStore
     var body: some Commands {
         CommandGroup(replacing: .help) {
             Button("Import Your Music…") { booth.importMusic() }.keyboardShortcut("o")
+            Button("Import a Folder…") { booth.importFolder(themes) }.keyboardShortcut("o", modifiers: [.command, .shift])
+            Divider()
             Button("Import to Left Deck…") { booth.pickFile(deck: 0) }
             Button("Import to Right Deck…") { booth.pickFile(deck: 1) }
             Menu("Recent") {

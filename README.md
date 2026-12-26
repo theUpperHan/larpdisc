@@ -93,6 +93,21 @@ There are two: the default and Christmas. Press **N** to switch, or **⌘E** to 
 
 LarpDisc comes with a few sounds it makes up on the spot and no songs. Bring your own: **Help > Import Your Music…** (**⌘O**) takes FLAC, WAV, MP3, M4A and AIFF, as many files as you like. The first two go on the records, the rest wait in the crate, where **5** and **6** flip through them. You can also drop a file straight onto a record.
 
+Got a whole set? **Help > Import a Folder…** (**⇧⌘O**) brings it in at once, or drop the folder on the window. Put a `manifest.json` next to the sounds and you get the names, pads, tempos and look too:
+
+```json
+{
+  "name": "My Set",
+  "look": "Christmas",
+  "records": [
+    "song.flac",
+    { "name": "Shouts", "pads": [{ "name": "Hey", "file": "sounds/hey.wav" }] }
+  ]
+}
+```
+
+Every sound has to be inside the folder. If one is missing, LarpDisc tells you which and imports nothing. [Everything a manifest can say](THEMES.md#folders-a-set-with-a-manifest).
+
 Only the first 15 minutes of a file load. Copy-protected files, such as Apple Music downloads, won't. Your files stay where they are and nothing is uploaded.
 
 Scratch enough and you rise from *Has a Spotify playlist* to *Headliner (in my head)*.

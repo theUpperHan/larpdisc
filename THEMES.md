@@ -160,6 +160,38 @@ Take the pack off and its sounds go with it. Double-click a pack to install it, 
 
 You can also swap one pad without making a pack: right-click a pad on a kit and choose **Put another sound here…**
 
+## Folders: a set with a manifest
+
+The quick way to hand somebody a set. Use an ordinary folder with any name, and put a `manifest.json` in it (`metadata.json` works too):
+
+```
+My Set
+  manifest.json
+  song.flac
+  sounds/hey.wav
+```
+
+```json
+{
+  "name": "My Set",
+  "look": "Christmas",
+  "records": [
+    "song.flac",
+    { "name": "My Kit", "pads": [{ "name": "Hey", "file": "sounds/hey.wav" }] }
+  ],
+  "start": ["song", "My Kit"]
+}
+```
+
+- **`records`** is the only entry you need. It works as it does in a pack, and a plain file name is enough for a song.
+- **`name`** is the folder's name if you leave it out.
+- **`look`** is `hands` or `Christmas`. Leave it out for `hands`. Colours, fonts and the rest of a theme can go in here too.
+- **`start`** is the first two records if you leave it out.
+
+Bring it in with **Help > Import a Folder…** (**⇧⌘O**) or drop it on the window. LarpDisc copies the set, so you can delete the folder afterwards. If a file is missing it says which and imports nothing. Import a set with the same name again and it replaces the old one, which goes to the Trash.
+
+A folder without a manifest works too: its songs just go on the records and in the crate.
+
 ## Have an AI make one
 
 Paste this page into a chat, describe the look you want and ask for a `.larpdisc` file.
