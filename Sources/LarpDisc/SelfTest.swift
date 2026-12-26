@@ -532,6 +532,8 @@ func band(_ beat: Double, _ length: Double, _ lo: Float, _ hi: Float) -> Double 
                 check("a long name can't make the other one tiny", long.size == 30 && long.words[0] == ["Jail"] && long.words[1][0] == "Sup…" && long.words[1].allSatisfy { CGFloat($0.count) * 30 <= 120 }, "\(long)")
                 check("an empty deck doesn't count", one.size == 40 && one.words[1].isEmpty)
             }
+            check("a set inside the app goes on once", ThemeStore.opening(last: "hands", carried: "Christmas", met: nil, month: 3) == "Christmas" && ThemeStore.opening(last: "hands", carried: "Christmas", met: "Christmas", month: 3) == "hands"
+                && ThemeStore.opening(last: nil, carried: nil, met: nil, month: 12) == "Christmas" && ThemeStore.opening(last: nil, carried: nil, met: nil, month: 3) == "hands")
             check("only the two modes are on offer", Set(ThemeStore.modes) == ["hands", "Christmas"] && ThemeStore.modes.allSatisfy { m in ["\(m).larpdisc", "\(m).larpdiscpack"].contains { FileManager.default.fileExists(atPath: ThemeStore.builtInFolder.appendingPathComponent($0).path) } })
         }
         check("output is finite", finite)

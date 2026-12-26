@@ -48,9 +48,17 @@ final class ThemeStore: ObservableObject {
         var ignored: [String] = []
         theme = Theme((try? ThemeStore.complete(ThemeStore.builtInFolder.appendingPathComponent("takeover.larpdisc"))) ?? [:], problems: &ignored)
         scan()
-        show(UserDefaults.standard.string(forKey: "theme") ?? (Calendar.current.component(.month, from: Date()) == 12 ? "Christmas" : "hands"))
+        let own = UserDefaults.standard, carried = entries.first { $0.builtIn && $0.pack != nil }?.id
+        show(ThemeStore.opening(last: own.string(forKey: "theme"), carried: carried, met: own.string(forKey: "met"), month: Calendar.current.component(.month, from: Date())))
+        if let carried { own.set(carried, forKey: "met") }
         // Saving in a text editor shows up here within a second.
         watcher = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.check() }
+    }
+
+    /// What's on at launch: whatever you had last. A copy of the app that carries a set starts with it, once.
+    static func opening(last: String?, carried: String?, met: String?, month: Int) -> String {
+        if let carried, carried != met { return carried }
+        return last ?? (month == 12 ? "Christmas" : "hands")
     }
 
     /// Reads a file and fills in what it leaves out from its base, Takeover unless it says otherwise.
